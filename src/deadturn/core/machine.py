@@ -195,6 +195,9 @@ class State:
     sessions: dict[str, Session] = field(default_factory=dict)
     storm: list[float] = field(default_factory=list)  # retry emission times, all sessions, last 3,600 s
     skipped: int = 0
+    # [start, end] after a policy edit: a timer due in [start, end) fires at end, when the log reaches it; one due
+    # before start fires at its due (C46b). Set by the store on a refold, never by an event.
+    hold: list[float] | None = None
     # Caches, never serialized: rebuilt by from_dict.
     _min_due: float | None = field(default=None, repr=False, compare=False)
     _seen: dict[str, set[str]] = field(default_factory=dict, repr=False, compare=False)
@@ -202,11 +205,13 @@ class State:
 
     def to_dict(self) -> dict[str, Any]:
         return {"now": self.now, "storm": list(self.storm), "skipped": self.skipped,
+                "hold": None if self.hold is None else list(self.hold),
                 "sessions": {sid: _session_dict(self.sessions[sid]) for sid in sorted(self.sessions)}}
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> "State":
-        st = cls(now=d["now"], storm=list(d["storm"]), skipped=d["skipped"])
+        st = cls(now=d["now"], storm=list(d["storm"]), skipped=d["skipped"],
+                 hold=None if d.get("hold") is None else list(d["hold"]))
         for sid in sorted(d["sessions"]):
             sd = dict(d["sessions"][sid])
             sd["breaker"] = Breaker(**sd["breaker"])
@@ -480,6 +485,21 @@ def _death(c: _Ctx, s: Session, run: str, cls: str, retryable: bool, error: str)
     c.set_timer(s, "backoff", run, s.pending.due)
 
 
+def _work_end(c: _Ctx, s: Session, wid: str) -> None:
+    now = c.now
+    removed = s.work.pop(wid, None) is not None
+    c.clear_timer(s, "runaway", wid)
+    if removed and not s.work:
+        s.w_empty_at = now
+        if s.state == SUSPECT:  # the stall delay restarts when W empties (C34)
+            c.clear_timer(s, "stall")
+            c.set_timer(s, "stall", s.stall_run or "", now + c.p.idle_s)
+        c.clear_timer(s, "stuck")  # and so does the stuck delay (C30, DESIGN 14.1)
+        _arm_stuck(c, s)
+        _arm_hung(c, s)
+    _resend_recover(c, s)
+
+
 # ---------------------------------------------------------------- timers
 
 def _fire(c: _Ctx, s: Session, kind: str, key: str) -> None:
@@ -532,6 +552,9 @@ def _fire(c: _Ctx, s: Session, kind: str, key: str) -> None:
                  "work; not retried, the process is still there")
     elif kind == "runaway":
         w = s.work.get(key)
+        if w is not None and w.get("wkind") == "timer":
+            _work_end(c, s, key)  # a scheduled wake past its due no longer holds the session alive
+            return
         if w is None or w.get("wkind") != "command":
             return
         age = int(c.now - w["start"])
@@ -563,7 +586,7 @@ def _fire_due(c: _Ctx, floor: float | None) -> None:
                     due = s.timers[kind][key]
                     if low is None or due < low:
                         low = due
-                    if due <= end:
+                    if due <= end and (st.hold is None or due < st.hold[0]):
                         cand = (due, sid, _TIMER_RANK[kind], key)
                         if best is None or cand < best:
                             best = cand
@@ -700,20 +723,11 @@ def _orthogonal(c: _Ctx, s: Session, ev: dict[str, Any]) -> None:
         s.work[wid] = {"wkind": ev["wkind"], "start": now, "label": str(ev.get("label", ""))}
         if ev["wkind"] == "command":
             c.set_timer(s, "runaway", wid, now + c.p.runaway_s)
+        elif ev["wkind"] == "timer":
+            c.set_timer(s, "runaway", wid, float(ev["due"]))  # it leaves W at its due (C34)
         c.clear_timer(s, "hung")
     elif kind == "work_ended":
-        wid = str(ev["work"])
-        removed = s.work.pop(wid, None) is not None
-        c.clear_timer(s, "runaway", wid)
-        if removed and not s.work:
-            s.w_empty_at = now
-            if s.state == SUSPECT:  # the stall delay restarts when W empties (C34)
-                c.clear_timer(s, "stall")
-                c.set_timer(s, "stall", s.stall_run or "", now + c.p.idle_s)
-            c.clear_timer(s, "stuck")  # and so does the stuck delay (C30, DESIGN 14.1)
-            _arm_stuck(c, s)
-            _arm_hung(c, s)
-        _resend_recover(c, s)
+        _work_end(c, s, str(ev["work"]))
     elif kind == "progress":
         s.last_progress = now
         if s.state == RUNNING:
@@ -752,6 +766,9 @@ def step(st: State, ev: dict[str, Any], p: Policy | None = None) -> tuple[State,
     t, floor = float(ev["t"]), st.now
     if st.now is None or t > st.now:
         st.now = t
+    if st.hold is not None and st.now >= st.hold[1]:  # the log reached the edit: held timers fire at it (C46b)
+        floor = st.hold[1] if floor is None else max(floor, st.hold[1])
+        st.hold = None
     _fire_due(c, floor)
     if kind == "tick":
         return st, c.out

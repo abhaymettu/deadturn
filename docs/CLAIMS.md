@@ -22,7 +22,7 @@ C2 is also decided across machines: CI replays the committed vectors on Linux an
 | C11 | `test_classify.py::test_C11_fail_closed_word_beats_retryable_word` | M1 |
 | C12 | `test_classify.py::test_C12_word_at_char_5000_still_decides` | M3 |
 | C13 | `test_classify.py::test_C13_unknown_text_is_crash_retryable` | M5 |
-| C14 | `test_classify.py::test_C14_exit_codes_and_signals_without_text` | - |
+| C14 | `test_classify.py::test_C14_exit_codes_and_signals_without_text`<br>`test_classify.py::test_C14_signal_names_join_their_class` | M95 |
 | C15 | `test_breaker.py::test_C15_fail_closed_death_notifies_once_no_retry_no_attempt` | - |
 | C16 | `test_breaker.py::test_C16_two_deaths_retry_third_opens_breaker` | M6 |
 | C17 | `test_breaker.py::test_C17_healthy_turn_clears_attempts_one_second_short_does_not`<br>`test_liveness.py::test_C17_a_late_end_of_a_run_that_died_is_not_healthy` | M7, M43 |
@@ -46,7 +46,7 @@ C2 is also decided across machines: CI replays the committed vectors on Linux an
 | C31 | `test_liveness.py::test_C31_turn_refused_changes_neither_lifecycle_nor_breaker` | M15 |
 | C32 | `test_liveness.py::test_C32_refused_resent_once_at_the_right_moment`<br>`test_liveness.py::test_C32_a_ref_refused_again_after_its_resend_goes_to_a_human`<br>`test_liveness.py::test_C32_a_resend_is_a_recovery_and_its_failed_delivery_goes_to_a_human`<br>`test_liveness.py::test_C32_a_resend_on_entering_suspect_is_a_recovery_too` | M27, M31, M46, M82, M64 |
 | C33 | `test_liveness.py::test_C33_refused_ref_expires_with_one_notify` | - |
-| C34 | `test_liveness.py::test_C34_suspect_with_work_waits_then_rearms_after_work_ends`<br>`test_liveness.py::test_C34_the_stall_delay_restarts_when_work_empties_before_it_fires` | M17, M56 |
+| C34 | `test_liveness.py::test_C34_suspect_with_work_waits_then_rearms_after_work_ends`<br>`test_liveness.py::test_C34_the_stall_delay_restarts_when_work_empties_before_it_fires`<br>`test_liveness.py::test_C34_timer_work_leaves_W_at_its_due` | M17, M56, M94 |
 | C34a | `test_liveness.py::test_C34a_wait_until_with_ref_resends_not_continues` | M32 |
 | C34b | `test_liveness.py::test_C34b_escalated_emits_no_wake_until_the_agent_runs_again` | M33, M34 |
 | C35 | `test_liveness.py::test_C35_unknown_liveness_never_continues` | M18 |
@@ -62,11 +62,11 @@ C2 is also decided across machines: CI replays the committed vectors on Linux an
 | C45 | `test_liveness.py::test_C45_parent_gone_routes_every_notify_to_fallback` | - |
 | C46 | `test_io.py::test_C46_parallel_deliver_runs_each_action_once` | M24 |
 | C46a | `test_io.py::test_C46a_second_scan_exits_while_the_lock_is_held` | - |
-| C46b | `test_io.py::test_C46b_old_actions_are_never_delivered`<br>`test_io.py::test_C46b_a_retry_superseded_by_a_new_turn_is_never_delivered`<br>`test_io.py::test_C46b_a_policy_edit_sends_what_is_due_now_and_not_history`<br>`test_io.py::test_C46b_a_stale_action_is_claimed_and_the_configured_age_is_used`<br>`test_io.py::test_C46b_a_no_restart_for_a_recovery_action_never_run_is_not_sent` | M47, M86, M53, M65, M71, M72, M79 |
+| C46b | `test_io.py::test_C46b_old_actions_are_never_delivered`<br>`test_io.py::test_C46b_a_retry_superseded_by_a_new_turn_is_never_delivered`<br>`test_io.py::test_C46b_a_policy_edit_sends_what_is_due_now_and_not_history`<br>`test_io.py::test_C46b_a_stale_action_is_claimed_and_the_configured_age_is_used`<br>`test_io.py::test_C46b_a_no_restart_for_a_recovery_action_never_run_is_not_sent`<br>`test_io.py::test_C46b_a_policy_edit_sends_what_is_due_now_however_long_past_the_threshold`<br>`test_io.py::test_C46b_a_cache_lost_after_a_policy_edit_rebuilds_the_same_state`<br>`test_io.py::test_C46b_scan_prints_every_action_it_queues` | M47, M86, M53, M65, M71, M72, M79, M90, M91, M92, M93 |
 | C46c | `test_io.py::test_C46c_outbox_is_written_before_the_cache_and_a_torn_line_is_closed`<br>`test_io.py::test_C46c_a_valid_outbox_gets_no_blank_line` | M48, M54, M69 |
 | C47 | `test_io.py::test_C47_corrupt_or_stale_cache_is_rebuilt`<br>`test_io.py::test_C47_a_cache_from_a_log_differing_only_in_the_middle_is_rebuilt` | M38, M66 |
 | C48 | `test_io.py::test_C48_torn_final_line_is_skipped_and_counted` | - |
-| C49 | `test_io.py::test_C49_invalid_config_exits_2_unwritable_state_exits_75` | M83, M52, M58, M78 |
+| C49 | `test_io.py::test_C49_invalid_config_exits_2_unwritable_state_exits_75`<br>`test_io.py::test_C49_a_policy_number_too_large_for_a_float_exits_2` | M83, M52, M58, M78, M96 |
 | C50 | `test_io.py::test_C50_hook_shims_append_one_event_per_mapped_payload`<br>`test_io.py::test_C50_claude_turns_pair_prompt_and_stop` | - |
 | C50a | `test_io.py::test_C50a_ingest_appends_valid_rejects_a_bad_batch`<br>`test_machine.py::test_C50a_schema_enums_and_types_are_validated`<br>`test_machine.py::test_C50a_more_schema_fields_are_validated` | M87, M62, M70 |
 | C50b | `test_io.py::test_C50b_status_one_line_per_session`<br>`test_io.py::test_C50b_status_never_writes_while_a_scan_holds_the_lock`<br>`test_io.py::test_C50b_status_during_a_scan_after_a_policy_edit_shows_the_saved_cache` | M49, M81 |

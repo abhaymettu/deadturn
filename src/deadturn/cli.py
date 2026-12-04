@@ -40,11 +40,17 @@ def scan_once(cfg: Config, sd: StateDir, out: Any = sys.stdout, clock: Any = tim
                 warn(f"adapter {a.name}: {type(e).__name__}: {e}")
         t = float(clock())
         log.append(sd.events, [{"v": 1, "eid": f"tick|{t!r}", "t": t, "kind": "tick"}])
-        st, acts, bad = sd.fold_new(cfg.policy, cfg.exec_max_age_s)
-        for a in acts:
-            out.write(dumps(a) + "\n")
-        deliver(sd, cfg.exec_command, cfg.templates, clock=clock, max_age=cfg.exec_max_age_s, st=st)
-        sd.fold_new(cfg.policy, cfg.exec_max_age_s)  # fold the action results now, so status is current
+        st, acts, _ = sd.fold_new(cfg.policy, t)
+        for _ in range(3):  # what the action results decide (retry_undelivered) is printed and sent this scan
+            for a in acts:
+                out.write(dumps(a) + "\n")
+            deliver(sd, cfg.exec_command, cfg.templates, clock=clock, max_age=cfg.exec_max_age_s, st=st)
+            st, acts, _ = sd.fold_new(cfg.policy, t)  # fold the action results now, so status is current
+            if not acts:
+                break
+        else:
+            for a in acts:  # queued for the next scan's delivery; printed now
+                out.write(dumps(a) + "\n")
         return 0
     finally:
         os.close(fd)

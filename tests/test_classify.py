@@ -46,3 +46,10 @@ def test_classes_from_production_mix():
     assert classify("model not_found: no such model")[0] == "config"
     assert classify("ECONNRESET socket hang up")[0] == "connection"
     assert classify("received SIGTERM, shutting down")[0] == "restart"
+
+
+def test_C14_signal_names_join_their_class():
+    assert classify(None, signal="SIGKILL") == ("oom", True)
+    assert classify(None, signal="kill") == ("oom", True)
+    assert classify(None, signal="SIGTERM") == ("restart", True)
+    assert classify(None, signal="SIGSEGV") == ("crash", True)

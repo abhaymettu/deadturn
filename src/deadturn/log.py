@@ -33,8 +33,8 @@ class Reader:
     """Read events from `offset`. `bad` counts complete lines that did not parse; `torn` is set when the final line
     has no newline (it is skipped and not consumed, so a later pass sees it once the writer closes it off)."""
 
-    def __init__(self, path: str, offset: int = 0, end: int | None = None) -> None:
-        self.path, self.offset, self.bad, self.torn, self.end = path, offset, 0, False, end
+    def __init__(self, path: str, offset: int = 0) -> None:
+        self.path, self.offset, self.bad, self.torn = path, offset, 0, False
 
     def __iter__(self) -> Iterator[dict[str, Any]]:
         try:
@@ -44,8 +44,6 @@ class Reader:
         with f:
             f.seek(self.offset)
             for raw in f:
-                if self.end is not None and self.offset >= self.end:
-                    return
                 if not raw.endswith(b"\n"):
                     self.torn = True
                     return

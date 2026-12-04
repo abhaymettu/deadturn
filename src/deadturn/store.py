@@ -18,6 +18,7 @@ from .core import Policy, State, dumps, fold
 
 EXEC_TIMEOUT_S = 30.0
 MAX_AGE_S = 600.0  # [exec] max_age_s: an older action is recorded failed, never run (C46b)
+EDIT_HOLD_S = 3600.0  # a policy edit fires at once the timers it makes due within this hour before it (C46b)
 CHUNK = 1 << 20
 RECOVERY_TYPES = ("retry", "continue", "resend")
 
@@ -71,6 +72,7 @@ class StateDir:
         self.claims = os.path.join(self.path, "claims")
         self.cursors = os.path.join(self.path, "cursors")
         self.lock = os.path.join(self.path, "scan.lock")
+        self.edit = os.path.join(self.path, "policy-edit.json")
         self.folded_to = 0  # set by load: how far a cache rejected only for its policy had folded the log
 
     # ---- fold cache ----
@@ -110,7 +112,18 @@ class StateDir:
                 raise ValueError("policy changed")
             return State.from_dict(d["state"]), off, int(d["bad"])
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
-            return State(), 0, 0
+            return State(hold=self._edit_hold(p)), 0, 0
+
+    def _edit_hold(self, p: Policy) -> list[float] | None:
+        """The hold of the last policy edit to this policy, so a lost cache rebuilds the state that edit made."""
+        try:
+            with open(self.edit, encoding="utf-8") as f:
+                d = json.load(f)
+            if d["policy"] == policy_hash(p) and not self.folded_to:
+                return [float(d["hold"][0]), float(d["hold"][1])]
+        except (OSError, ValueError, KeyError, TypeError, IndexError):
+            pass
+        return None
 
     def save(self, st: State, offset: int, bad: int, p: Policy) -> None:
         write_atomic(self.state, json.dumps({"offset": offset, "tail": self._tail(offset), "bad": bad,
@@ -130,17 +143,23 @@ class StateDir:
             pass
         return ids
 
-    def fold_new(self, p: Policy, max_age: float = MAX_AGE_S) -> tuple[State, list[dict[str, Any]], int]:
+    def fold_new(self, p: Policy, now: float | None = None) -> tuple[State, list[dict[str, Any]], int]:
         """Fold events past the cached offset; append new actions to the outbox. Returns (state, new actions, bad).
-        After a policy edit the whole log is refolded under the new policy: an action it makes that is already in
-        the outbox, or is older than `max_age` (history), is dropped; the rest are due now and go out (C46b)."""
+        After a policy edit the whole log is refolded under the new policy, every timer due in the hour before the
+        edit (`now`) held and fired at the edit; an action already in the outbox, or decided before that hour, is
+        dropped, and the rest go out (C46b)."""
         st, off, bad = self.load(p)
         refold = off == 0 and self.folded_to > 0
+        if refold:
+            t = round(float(time.time() if now is None else now), 3)  # as the log stores the tick at `now`
+            st.hold = [t - EDIT_HOLD_S, t]
+            write_atomic(self.edit, json.dumps({"policy": policy_hash(p), "hold": st.hold}))
+        start = st.hold[0] if st.hold is not None else None
         r = log.Reader(self.events, off)
         st, acts = fold(r, p, st)
-        if refold and acts:
-            have, since = self._outbox_ids(), (st.now or 0.0) - max_age
-            acts = [a for a in acts if a["id"] not in have and a["t"] >= since]
+        if start is not None and acts:
+            have = self._outbox_ids()
+            acts = [a for a in acts if a["id"] not in have and a["t"] >= start]
         if acts:  # outbox first: a crash before the cache save refolds and re-appends, and claims dedupe (C46c)
             with open(self.outbox, "a+b") as f:
                 f.seek(0, os.SEEK_END)

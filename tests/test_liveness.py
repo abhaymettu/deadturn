@@ -2,6 +2,7 @@
 
 from helpers import P, Run, ended, ev, failed, started, tick, ticks
 
+from deadturn.core import fold
 from deadturn.markers import apply_markers
 
 
@@ -411,3 +412,17 @@ def test_C30c_a_withdrawal_beyond_the_queue_slot_never_ends_the_live_turn():
         r(started(0, "r1"), ev("run_queued", 10, run="q2"), ev("run_queued", 20, run="q3"), *gone(),
           *ticks(31, 900, 15.0))
         assert r.s().state == "RUNNING" and r.acts == []
+
+
+def test_C34_timer_work_leaves_W_at_its_due():
+    # a scheduled wake due at 50 s that never came: past its due it no longer holds the session alive
+    p = P()
+    evs = [started(0, "r1"), ev("work_started", 10, work="w1", wkind="timer", due=50.0), ended(20, "r1", "none")]
+    st, acts = fold(evs + ticks(21, 50 + p.idle_s + 30), p)
+    assert "w1" not in st.sessions["s"].work
+    assert [a["type"] for a in acts] == ["continue"]
+    assert acts[0]["t"] == 50 + p.idle_s
+    # one due in the future holds it alive until then
+    st, acts = fold([started(0, "r1"), ev("work_started", 10, work="w1", wkind="timer", due=5000.0),
+                     ended(20, "r1", "none")] + ticks(21, 4000), p)
+    assert acts == [] and "w1" in st.sessions["s"].work

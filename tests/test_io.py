@@ -599,3 +599,76 @@ def test_C46b_a_no_restart_for_a_recovery_action_never_run_is_not_sent(tmp_path)
     assert _sent(got) == []
     notes = [e["note"] for e in log.read_all(sd.events)[0] if e["kind"] == "action_result"]
     assert notes[0].startswith("stale") and notes[1].startswith("about a recovery action that never ran")
+
+
+def test_C46b_a_policy_edit_sends_what_is_due_now_however_long_past_the_threshold(tmp_path):
+    from deadturn.core import Policy
+    now = time.time()
+    # a turn silent 1,700 s, silent_s 1,800 -> 900: hung went past due 800 s before the edit, and is sent at the edit
+    sd, got = StateDir(str(tmp_path / "a")), tmp_path / "a.got"
+    cfg = Config(exec_command=["sh", "-c", f"cat >> {got}"])
+    log.append(sd.events, [started(now - 1700, "r1")])
+    _scans(cfg, sd, now - 1690, now)
+    cfg.policy = Policy.from_dict({"silent_s": 900})
+    _scans(cfg, sd, now, now + 600)
+    assert _sent(got) == [("notify", "hung")]
+    # SUSPECT 3,000 s under idle_s 3,600, lowered to 600: the continue goes out at the edit, and no_restart only
+    # after a full recovery deadline with no new turn
+    sd, got = StateDir(str(tmp_path / "b")), tmp_path / "b.got"
+    cfg = Config(exec_command=["sh", "-c", f"cat >> {got}"], policy=Policy.from_dict({"idle_s": 3600}))
+    log.append(sd.events, [started(now - 3500, "r1"), ended(now - 3000, "r1", "none")])
+    _scans(cfg, sd, now - 2990, now)
+    cfg.policy = Policy.from_dict({"idle_s": 600})
+    scan_once(cfg, sd, _Null(), clock=lambda: now)  # the scan that sees the edit sends what it made due
+    assert _sent(got) == [("continue", "continue")]
+    _scans(cfg, sd, now + 15, now + 300)
+    assert _sent(got) == [("continue", "continue")]
+    assert [abs(a["t"] - now) < 0.002 for a in map(json.loads, open(got))] == [True]  # stamped at the edit, not the tick before it
+    _scans(cfg, sd, now + 300, now + 700)
+    assert _sent(got) == [("continue", "continue"), ("notify", "no_restart")]
+    # `status` run between the edit and the next scan changes nothing a scan would send; [exec] max_age_s 3,600
+    sd, got = StateDir(str(tmp_path / "c")), tmp_path / "c.got"
+    cfg = Config(exec_command=["sh", "-c", f"cat >> {got}"], exec_max_age_s=3600.0)
+    log.append(sd.events, [started(now - 1700, "r1")])
+    _scans(cfg, sd, now - 1690, now)
+    cfg_file = tmp_path / "c.toml"
+    cfg_file.write_text('[policy]\nsilent_s = 900\n')
+    assert main(["--config", str(cfg_file), "--state-dir", sd.path, "status"]) == 0
+    cfg.policy = Policy.from_dict({"silent_s": 900})
+    _scans(cfg, sd, now, now + 300)
+    assert _sent(got) == [("notify", "hung")]
+
+
+def test_C46b_a_cache_lost_after_a_policy_edit_rebuilds_the_same_state(tmp_path):
+    from deadturn.core import Policy
+    now = time.time()
+    sd = StateDir(str(tmp_path / "a"))
+    cfg = Config(exec_command=["true"], policy=Policy.from_dict({"idle_s": 3600}))
+    log.append(sd.events, [started(now - 3500, "r1"), ended(now - 3000, "r1", "none")])
+    _scans(cfg, sd, now - 2990, now)
+    cfg.policy = Policy.from_dict({"idle_s": 600})
+    _scans(cfg, sd, now, now + 60)
+    before = sd.fold_new(cfg.policy)[0].to_dict()
+    os.unlink(sd.state)
+    assert sd.fold_new(cfg.policy)[0].to_dict() == before
+
+
+def test_C46b_scan_prints_every_action_it_queues(tmp_path):
+    now = time.time()
+    sd = _sd(tmp_path)
+    log.append(sd.events, [started(now - 400, "r1"), failed(now - 300, "r1", "529 overloaded")])
+    cfg = Config(exec_command=["false"])
+    out = _Lines()
+    for t in range(-290, 20, 15):
+        scan_once(cfg, sd, out, clock=lambda t=t: now + t)
+    queued = [json.loads(x)["id"] for x in open(sd.outbox)]
+    assert sorted(json.loads(x)["id"] for x in out.lines) == sorted(queued)
+    assert any(json.loads(x)["kind"] == "retry_undelivered" for x in out.lines)
+
+
+def test_C49_a_policy_number_too_large_for_a_float_exits_2(tmp_path):
+    for body in ("[policy]\nwindow_s = 1" + "0" * 400 + "\n", "[policy]\nfast_steps = [1" + "0" * 400 + "]\n",
+                 "[policy]\nfast_steps = [inf]\n"):
+        f = tmp_path / "c.toml"
+        f.write_text(body)
+        assert main(["--config", str(f), "--state-dir", str(tmp_path / "s"), "status"]) == 2
