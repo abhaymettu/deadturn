@@ -27,7 +27,7 @@ def _sd(tmp_path):
 def _outbox(sd, n):
     with open(sd.outbox, "w") as f:
         for i in range(n):
-            f.write(dumps({"id": f"{i:016x}", "type": "notify", "session": "s", "t": 1.0, "to": "parent",
+            f.write(dumps({"id": f"{i:016x}", "type": "notify", "session": "s", "t": time.time(), "to": "parent",
                            "kind": "stall", "detail": "x", "level": "act"}) + "\n")
 
 
@@ -96,7 +96,9 @@ def test_C47_corrupt_or_stale_cache_is_rebuilt(tmp_path):
         assert dumps(st.to_dict()) == want
     # stale: a cache from another log of the same length
     other = _sd(tmp_path / "o")
-    log.append(other.events, evs[:-1] + [dict(evs[-1], eid="different")])
+    last = evs[-1]["eid"]
+    log.append(other.events, evs[:-1] + [dict(evs[-1], eid="x" * len(last))])
+    assert os.path.getsize(other.events) == os.path.getsize(sd.events)
     other.fold_new(p)
     with open(sd.state, "w") as f:
         f.write(open(other.state).read())
@@ -126,7 +128,8 @@ def test_C48_torn_final_line_is_skipped_and_counted(tmp_path):
 def test_C49_invalid_config_exits_2_unwritable_state_exits_75(tmp_path, capsys):
     cfg = tmp_path / "bad.toml"
     for text in ("[policy]\nmax_retries = -1\n", "[policy]\nnope = 1\n", "this is not toml", "[markers]\nrules = "
-                 "[[\"(\", \"done\"]]\n", "[[session]]\nid = \"a\"\n"):
+                 "[[\"(\", \"done\"]]\n", "[[session]]\nid = \"a\"\n",
+                 "[policy]\nretryable = [[\"x\", \"(\"]]\n", "[exec]\nmax_age_s = -1\n"):
         cfg.write_text(text)
         assert main(["--config", str(cfg), "--state-dir", str(tmp_path / "s"), "scan"]) == 2
         assert not os.path.exists(tmp_path / "s" / "events.jsonl")
@@ -270,3 +273,71 @@ def test_scan_end_to_end_retry_reaches_exec_and_result_folds_back(tmp_path):
     assert st.sessions["demo"].state == "RECOVERING"
     assert scan_once(cfg, sd, W()) == 0  # idempotent: nothing new to deliver
     assert len(open(got).readlines()) == 1
+
+
+def _deaths_yesterday(tmp_path, got):
+    src = tmp_path / "agent-events.jsonl"
+    t = time.time() - 86400
+    with open(src, "w") as f:
+        for i, at in enumerate((0, 600, 1200)):
+            for e in (started(t + at, f"r{i + 1}", s="demo"), failed(t + at + 10, f"r{i + 1}", s="demo")):
+                f.write(json.dumps(e) + "\n")
+            f.write(json.dumps(tick(t + at + 400)) + "\n")
+        f.write(json.dumps(started(time.time() - 5, "r4", s="demo")) + "\n")
+    return Config(jsonl=[str(src)], exec_command=["sh", "-c", f"cat >> {got}"])
+
+
+class _Null:
+    def write(self, s):
+        pass
+
+
+def test_C46b_old_actions_are_never_delivered(tmp_path):
+    # a newly configured [exec] does not send the backlog
+    sd = _sd(tmp_path)
+    got = tmp_path / "got.jsonl"
+    cfg = _deaths_yesterday(tmp_path, got)
+    cfg.exec_command = None
+    assert scan_once(cfg, sd, _Null()) == 0
+    cfg.exec_command = ["sh", "-c", f"cat >> {got}"]
+    assert scan_once(cfg, sd, _Null()) == 0
+    assert not got.exists()
+    results = [e for e in log.read_all(sd.events)[0] if e["kind"] == "action_result"]
+    assert results and all(not e["ok"] and e["note"].startswith("stale") for e in results)
+    # a policy edit refolds history and does not send the differences
+    sd = StateDir(str(tmp_path / "state2"))
+    got2 = tmp_path / "got2.jsonl"
+    cfg = _deaths_yesterday(tmp_path, got2)
+    assert scan_once(cfg, sd, _Null()) == 0
+    sent = len(open(got2).readlines()) if got2.exists() else 0
+    from deadturn.core import Policy
+    cfg.policy = Policy.from_dict({"max_retries": 3})
+    assert scan_once(cfg, sd, _Null()) == 0
+    assert (len(open(got2).readlines()) if got2.exists() else 0) == sent
+
+
+def test_C46c_outbox_is_written_before_the_cache_and_a_torn_line_is_closed(tmp_path, monkeypatch):
+    sd = _sd(tmp_path)
+    with open(sd.outbox, "w") as f:
+        f.write('{"id": "torn')
+    log.append(sd.events, [started(0, "r1"), failed(10, "r1", "401 unauthorized")])
+    from deadturn.core import Policy
+
+    def boom(*a, **k):
+        raise OSError("disk full")
+    monkeypatch.setattr(StateDir, "save", boom)
+    with pytest.raises(OSError):
+        sd.fold_new(Policy())
+    lines = open(sd.outbox).read().split("\n")
+    assert lines[0] == '{"id": "torn' and json.loads(lines[1])["kind"] == "fail_closed"
+
+
+def test_C50b_status_never_writes_while_a_scan_holds_the_lock(tmp_path):
+    sd = _sd(tmp_path)
+    log.append(sd.events, [started(0, "r1"), failed(10, "r1", "401 unauthorized")])
+    fd = try_lock(sd.lock)
+    try:
+        assert main(["--config", os.devnull, "--state-dir", sd.path, "status"]) == 0
+        assert not os.path.exists(sd.state) and not os.path.exists(sd.outbox)
+    finally:
+        os.close(fd)

@@ -50,6 +50,22 @@ def test_C30c_queued_run_withdrawn_before_start_is_never_stuck():
     assert [a["cls"] for a in r.of("retry")] == ["stuck"]
 
 
+def test_C30_stuck_waits_while_work_is_awaited_then_rearms():
+    r = Run()
+    r(ev("run_queued", 0, run="q1"), ev("work_started", 10, work="w", wkind="subagent"), ticks(11, 1000, 10))
+    assert r.s().pending is None and not r.of("retry")
+    r(ev("work_ended", 1000, work="w"), ticks(1001, 1299, 1))
+    assert r.s().pending is None
+    r(tick(1300))
+    assert r.s().pending is not None and r.s().pending.cls == "stuck"
+
+
+def test_C30c_a_failed_queued_run_is_one_death_not_two():
+    r = Run()
+    r(ev("run_queued", 0, run="q1"), failed(10, "q1"), ticks(11, 2000, 5))
+    assert len(r.of("retry")) == 1 and r.s().queued is None
+
+
 def test_C30a_turn_end_without_start_leaves_new_and_is_never_healthy():
     r = Run()
     r(ended(500, "r1"))
@@ -289,3 +305,46 @@ def test_C45_parent_gone_routes_every_notify_to_fallback():
     r2 = Run()
     r2(started(0, "r1"), failed(5, "r1", "401 unauthorized"))
     assert r2.of("notify")[0]["to"] == "parent"
+
+
+def test_C43_grace_counts_from_the_last_turn_end():
+    # seen mid-turn: grace starts at the turn end, not at first sight
+    r = Run()
+    r(started(0, "r1"), ev("proc_seen", 1, pid=42, start="100", cmd="x", pstate="busy"), ended(1000, "r1"),
+      ticks(1001, 1059, 1))
+    assert not r.of("notify", "orphan")
+    r(tick(1060))
+    assert len(r.of("notify", "orphan")) == 1
+    # a later turn end moves the deadline
+    r = Run()
+    r(ended(10, "r1"), ev("proc_seen", 20, pid=42, start="100", cmd="x", pstate="idle"), ended(70, "r2"),
+      ticks(71, 129, 1))
+    assert not r.of("notify", "orphan")
+    r(tick(130))
+    assert len(r.of("notify", "orphan")) == 1
+
+
+def test_C38_runtime_default_is_the_config_default():
+    from deadturn.config import Config, parse
+    assert Config().require_marker is False and parse({}).require_marker is False
+    cfg = parse({})
+    assert apply_markers("I will keep going.", 0.0, cfg.markers, cfg.require_marker) == ("done", None)
+
+
+def test_C17_a_late_end_of_a_run_that_died_is_not_healthy():
+    r = Run()
+    r(started(0, "r1"), failed(10, "r1"), ticks(11, 60, 1))
+    assert len(r.of("retry")) == 1
+    attempts = list(r.s().breaker.attempts)
+    r(ended(130, "r1"))
+    assert r.s().breaker.attempts == attempts
+
+
+def test_C32_a_ref_refused_again_after_its_resend_goes_to_a_human():
+    r = Run()
+    r(ev("turn_refused", 0, ref="m1"), ended(5, "r1"))
+    assert len(r.of("resend")) == 1
+    r(started(10, "r2"), ev("turn_refused", 11, ref="m1"), ended(20, "r2"), ticks(21, 30000, 600))
+    assert len(r.of("resend")) == 1
+    n = r.of("notify", "refused_expired")
+    assert len(n) == 1 and "m1" in n[0]["detail"]

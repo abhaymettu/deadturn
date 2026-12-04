@@ -17,6 +17,8 @@ from . import log
 from .core import Policy, State, dumps, fold
 
 EXEC_TIMEOUT_S = 30.0
+MAX_AGE_S = 600.0  # [exec] max_age_s: an older action is recorded failed, never run (C46b)
+EDGE = 4096  # bytes of the log head and of the tail before the offset that a cache must match (C47)
 
 
 class StateDirError(Exception):
@@ -65,18 +67,24 @@ class StateDir:
         self.claims = os.path.join(self.path, "claims")
         self.cursors = os.path.join(self.path, "cursors")
         self.lock = os.path.join(self.path, "scan.lock")
+        self.folded_to = 0  # set by load: how far a cache rejected only for its policy had folded the log
 
     # ---- fold cache ----
     def _tail(self, offset: int) -> str:
+        """Hash of the log's first EDGE bytes and the EDGE bytes before `offset`: a cache from another log of
+        the same length, or a rewritten one, fails this check."""
         try:
             with open(self.events, "rb") as f:
-                f.seek(max(0, offset - 64))
-                return hashlib.sha256(f.read(offset - max(0, offset - 64))).hexdigest()[:16]
+                head = f.read(min(EDGE, offset))
+                f.seek(max(0, offset - EDGE))
+                tail = f.read(offset - max(0, offset - EDGE))
         except FileNotFoundError:
             return ""
+        return hashlib.sha256(head + b"|" + tail).hexdigest()[:16]
 
     def load(self, p: Policy) -> tuple[State, int, int]:
         """(state, offset, bad lines). A missing, unparsable or stale cache is rebuilt from the log (C47)."""
+        self.folded_to = 0
         try:
             size = os.path.getsize(self.events)
         except FileNotFoundError:
@@ -85,9 +93,11 @@ class StateDir:
             with open(self.state, encoding="utf-8") as f:
                 d = json.load(f)
             off = d["offset"]
-            if not (isinstance(off, int) and 0 <= off <= size and d["policy"] == policy_hash(p)
-                    and d["tail"] == self._tail(off)):
+            if not (isinstance(off, int) and 0 <= off <= size and d["tail"] == self._tail(off)):
                 raise ValueError("stale")
+            if d["policy"] != policy_hash(p):
+                self.folded_to = off
+                raise ValueError("policy changed")
             return State.from_dict(d["state"]), off, int(d["bad"])
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
             return State(), 0, 0
@@ -100,12 +110,19 @@ class StateDir:
     def fold_new(self, p: Policy) -> tuple[State, list[dict[str, Any]], int]:
         """Fold events past the cached offset; append new actions to the outbox. Returns (state, new actions, bad)."""
         st, off, bad = self.load(p)
+        if off == 0 and self.folded_to:
+            # policy edited: refold what was already decided without emitting it again (C46b)
+            h = log.Reader(self.events, 0, end=self.folded_to)
+            st, _ = fold(h, p, st)
+            off, bad = h.offset, h.bad
         r = log.Reader(self.events, off)
         st, acts = fold(r, p, st)
+        if acts:  # outbox first: a crash before the cache save refolds and re-appends, and claims dedupe (C46c)
+            with open(self.outbox, "a+b") as f:
+                f.seek(0, os.SEEK_END)
+                torn = f.tell() > 0 and (f.seek(-1, os.SEEK_END) or f.read(1)) != b"\n"
+                f.write((b"\n" if torn else b"") + "".join(dumps(a) + "\n" for a in acts).encode())
         self.save(st, r.offset, bad + r.bad, p)
-        if acts:
-            with open(self.outbox, "a", encoding="utf-8") as f:
-                f.write("".join(dumps(a) + "\n" for a in acts))
         return st, acts, bad + r.bad + r.torn
 
     # ---- cursors ----
@@ -151,8 +168,10 @@ def run_exec(command: list[str], payload: str, timeout: float) -> tuple[bool, st
 
 
 def deliver(sd: StateDir, command: list[str] | None, templates: dict[str, str] | None = None,
-            timeout: float = EXEC_TIMEOUT_S, clock: Any = time.time) -> int:
-    """Run the exec command once per outbox action: only the creator of claims/<id> (O_CREAT|O_EXCL) runs it."""
+            timeout: float = EXEC_TIMEOUT_S, clock: Any = time.time, max_age: float = MAX_AGE_S) -> int:
+    """Run the exec command once per outbox action: only the creator of claims/<id> (O_CREAT|O_EXCL) runs it.
+    An action emitted more than `max_age` s ago (a backlog from before [exec] was set, or history refolded under
+    an edited policy) is claimed and recorded as failed without running (C46b)."""
     if not command:
         return 0
     try:
@@ -174,8 +193,12 @@ def deliver(sd: StateDir, command: list[str] | None, templates: dict[str, str] |
         except FileExistsError:
             continue
         os.close(fd)
-        ok, note = run_exec(command, dumps(render(act, templates or {})) + "\n", timeout)
-        ran += 1
+        age = float(clock()) - float(act.get("t", 0.0))
+        if age > max_age:
+            ok, note = False, f"stale: emitted {int(age)} s ago, past max_age_s {int(max_age)}; not run"
+        else:
+            ok, note = run_exec(command, dumps(render(act, templates or {})) + "\n", timeout)
+            ran += 1
         log.append(sd.events, [{"v": 1, "eid": f"result|{act['id']}", "t": clock(), "kind": "action_result",
                                 "session": act["session"], "action": act["id"], "ok": ok, "note": note}])
     return ran

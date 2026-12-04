@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Hand mutants M1 to M35 (DESIGN 13). Each breaks one claimed property; the claim tests named must fail on it.
+"""Hand mutants M1 to M54 (DESIGN 13). Each breaks one claimed property; the claim tests named must fail on it.
 
 usage: python3 tests/mutate.py [--workers N] [--only M7]
 The unmutated suite must pass first. Each mutant runs in its own copy of src/ and tests/, and is killed when its
@@ -19,6 +19,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 M, C, S = "core/machine.py", "core/classify.py", "store.py"
+CF, CLI, PR = "config.py", "cli.py", "adapters/proc.py"
 
 
 def k(*ids: str) -> str:
@@ -69,9 +70,9 @@ MUTANTS = [
           "        for k in (\"backoff\", \"stuck\",",
        "        s.queued = None\n        s.recovery = []\n        s.escalated_run = None\n"
        "        for k in (\"stuck\",")], k("C24")),
-    ("M15", "turn_refused spends a breaker attempt", [(M, "        if ref not in s.refused:",
-                                                       "        s.breaker.attempts.append(now)\n"
-                                                       "        if ref not in s.refused:")], k("C31")),
+    ("M15", "turn_refused spends a breaker attempt", [(M, "        elif ref not in s.refused:\n",
+                                                       "        elif ref not in s.refused:\n"
+                                                       "            s.breaker.attempts.append(now)\n")], k("C31")),
     ("M16", "liveness ignores child work", [(M, 'LIVENESS_WKINDS = ("command", "subagent", "child", "timer")',
                                              'LIVENESS_WKINDS = ("command", "subagent", "timer")')], k("C39")),
     ("M17", "W emptying does not re-arm the stall timer",
@@ -123,6 +124,53 @@ MUTANTS = [
                                                   '    "run_queued": _ALL - {CLOSED},')], k("C34b")),
     ("M35", "turn_ended for the queued run leaves queued set",
      [(M, "            s.queued = None  # C30c: the queued run ended without starting (withdrawn)\n", "")], k("C30c")),
+    ("M36", "timer kinds fire in reverse order",
+     [(M, 'TIMER_KINDS = ("backoff", "stuck", "recover", "stall", "wait_until", "hung", "runaway", "orphan", "refused_ttl")',
+       'TIMER_KINDS = ("refused_ttl", "orphan", "runaway", "hung", "wait_until", "stall", "recover", "stuck", "backoff")')],
+     k("C6a")),
+    ("M37", "orphan grace counted from first sight",
+     [(M, "base = max(first, s.last_end) if s.last_end is not None else first", "base = first")], k("C43")),
+    ("M38", "cache tail never compared", [(S, ' and d["tail"] == self._tail(off)):', "):")], k("C47")),
+    ("M39", "config require_marker default flipped", [(CF, "    require_marker: bool = False\n",
+                                                       "    require_marker: bool = True\n")], k("C38")),
+    ("M40", "timers fired after the event",
+     [(M, "    _fire_due(c)\n    if kind == \"tick\":\n        return st, c.out\n",
+       "    if kind == \"tick\":\n        _fire_due(c)\n        return st, c.out\n"),
+      (M, "    _sync_orphans(c, s)\n    return st, c.out\n", "    _sync_orphans(c, s)\n    _fire_due(c)\n    return st, c.out\n")],
+     k("C6a")),
+    ("M41", "stuck fires while work is awaited", [(M, "        if s.queued is None or s.work:\n            return\n        run = str",
+                                                   "        if s.queued is None:\n            return\n        run = str")],
+     k("C30")),
+    ("M42", "non-finite due accepted", [(M, '            return "bad due"  # C5a: a NaN due would stall every timer\n',
+                                         "            pass\n")], k("C5a")),
+    ("M43", "a death keeps the turn start",
+     [(M, "    s.started_run, s.turn_start = None, None  # a late turn_ended for the dead run is never healthy (C17)\n",
+       "")], k("C17")),
+    ("M44", "run_failed for the queued run leaves queued set",
+     [(M, "            s.queued = None  # C30c: the queued run failed; one death, not a second stuck one\n",
+       "            pass\n")], k("C30c")),
+    ("M45", "turn end keeps the old orphan deadline",
+     [(M, '"wait_until", "hung", "orphan"):', '"wait_until", "hung"):')], k("C43")),
+    ("M46", "a ref refused after its resend is dropped silently",
+     [(M, '        if action_id(s.id, "resend", ref) in c.st._emitted.get(s.id, ()):', "        if False:")], k("C32")),
+    ("M47", "stale actions run", [(S, "        if age > max_age:", "        if False:")], k("C46b")),
+    ("M48", "torn outbox line left open", [(S, "torn = f.tell() > 0 and", "torn = False and")], k("C46c")),
+    ("M49", "status folds while a scan holds the lock",
+     [(CLI, "            st, _, _ = sd.load(cfg.policy)\n", "            st, _, _ = sd.fold_new(cfg.policy)\n")], k("C50b")),
+    ("M50", "unreadable pidfile means vanished",
+     [(PR, '                return last if last is not None and last.start == pa["start"] else None', "                return None")],
+     k("C51")),
+    ("M51", "launcher and watcher reported as orphans",
+     [(PR, "            mine = _ancestors(procs, os.getpid())\n            if agent is not None:\n"
+           "                mine |= _ancestors(procs, agent.pid)\n", "            mine = set()\n")], k("C53")),
+    ("M52", "policy regex not compiled at load", [(CF, '                    _regex(r[1], f"[policy] {k}")',
+                                                   "                    pass")], k("C49")),
+    ("M53", "policy edit re-emits history", [(S, "        if off == 0 and self.folded_to:", "        if False:")],
+     k("C46b")),
+    ("M54", "cache saved before the outbox",
+     [(S, "        if acts:  # outbox first", "        self.save(st, r.offset, bad + r.bad, p)\n        if acts:  # outbox first"),
+      (S, "        self.save(st, r.offset, bad + r.bad, p)\n        return st, acts",
+       "        return st, acts")], k("C46c")),
 ]
 
 

@@ -93,13 +93,20 @@ def test_C6a_timer_order_is_due_session_kind_key():
            ev("work_started", 0, work="wa", wkind="command"), tick(2700)]
     _, acts = fold(evs)
     assert [a["kind"] for a in acts] == ["runaway", "runaway"]
-    assert ["wa" in a["detail"] or a for a in acts] and acts[0]["id"] == action_id("s", "notify", "runaway|wa")
-    # an event at t never sees a timer due before t unfired
+    assert acts[0]["id"] == action_id("s", "notify", "runaway|wa")
+    assert acts[1]["id"] == action_id("s", "notify", "runaway|wz")
+    # timer kinds of one session with equal due fire in timer_kind order: wait_until (moving to SUSPECT, which
+    # clears the orphan timer) before orphan
+    evs = [ended(10, "r1", "wait_until", due=80.0), ev("proc_seen", 20, pid=7, start="1", pstate="idle"), tick(80)]
+    _, acts = fold(evs)
+    assert [a["type"] for a in acts] == ["continue"]
+    # an event at t never sees a timer due before t unfired: the retry fires before the turn_started that
+    # would have cancelled it
     st = State()
     for e in (started(0, "r1"), failed(1, "r1")):
         step(st, e)
     due = st.sessions["s"].pending.due
-    _, acts = step(st, ev("work_started", due + 5, work="w", wkind="command"))
+    _, acts = step(st, started(due + 5, "r2"))
     assert [a["type"] for a in acts] == ["retry"]
     # equal-due orphan timers: reload between them emits the same order as one pass
     evs = [started(0, "r1"), ended(10, "r1"), ev("proc_seen", 20, pid=2, start="5", pstate="busy"),
@@ -192,3 +199,15 @@ def test_C3_chunked_fold_with_reload_equals_one_pass():
             prev = c
         assert dumps(st.to_dict()) == dumps(st1.to_dict())
         assert [dumps(a) for a in acts] == [dumps(a) for a in a1]
+
+
+def test_C5a_nonfinite_t_or_due_is_invalid_and_never_stalls_timers():
+    from deadturn.core import invalid
+    base = ended(10, "x", "wait_until", s="a", due=100.0)
+    assert invalid(base) is None
+    for bad in (float("nan"), float("inf"), float("-inf"), True, "100"):
+        assert invalid(dict(base, due=bad)) is not None, bad
+        assert invalid(ev("work_started", 0, work="w", wkind="timer", due=bad)) is not None, bad
+    # a folded stream skips it, and another session's retry still fires
+    _, acts = fold([dict(base, due=float("nan")), started(20, "r1", s="b"), failed(30, "r1", s="b"), tick(100)])
+    assert [a["type"] for a in acts] == ["retry"]

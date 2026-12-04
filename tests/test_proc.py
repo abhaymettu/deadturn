@@ -148,3 +148,35 @@ def test_C53_workdir_processes_minus_the_agent_tree(tmp_path):
     finally:
         for p in (agent, detached, zparent, outside):
             _kill(p)
+
+
+def test_C51_unreadable_pidfile_is_not_a_vanished_agent(tmp_path):
+    pidfile = tmp_path / "agent.pid"
+    agent = _spawn(["sleep", "60"], str(tmp_path), pidfile)
+    try:
+        a = _adapter(tmp_path, pidfile)
+        _, cur = a.poll(None)
+        pidfile.write_text("")  # a rewrite in progress
+        evs, cur = a.poll(cur)
+        assert [e for e in evs if e["kind"] == "run_failed"] == []
+        _kill(agent)
+        evs, _ = a.poll(cur)
+        assert [e["vanished"] for e in evs if e["kind"] == "run_failed"] == [True]
+    finally:
+        _kill(agent)
+
+
+def test_C53_the_agent_launcher_and_the_watcher_are_not_orphans(tmp_path, monkeypatch):
+    work = tmp_path / "work"
+    work.mkdir()
+    pidfile = tmp_path / "agent.pid"
+    launcher = _spawn(["sh", "-c", f"sleep 60 & echo $! > {pidfile}; wait"], str(work))
+    try:
+        time.sleep(0.3)
+        agent_pid = int(pidfile.read_text())
+        monkeypatch.chdir(work)  # deadturn polled from the project directory
+        evs, _ = _adapter(tmp_path, pidfile, workdir=work).poll(None)
+        seen = [e["pid"] for e in evs if e["kind"] == "proc_seen"]
+        assert launcher.pid not in seen and os.getpid() not in seen and agent_pid not in seen
+    finally:
+        _kill(launcher)
