@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from .canon import action_id, cut, unit
+from .canon import action_id, cut, dumps, unit
 from .classify import classify
 from .policy import SLOW, Policy
 
@@ -66,7 +66,7 @@ LIVENESS_WKINDS = ("command", "subagent", "child", "timer")
 ORPHAN_STATES = TIMER_STATES["orphan"]
 RESEND_STATES = frozenset({NEW, ENDED, WAITING, SUSPECT})
 MARKERS = ("done", "wait", "wait_until", "none")
-# Schema enums and field types (section 2), checked by invalid() (C50a).
+# Schema enums and field types (section 3), checked by invalid() (C50a).
 ENUMS = {"reason_refused": ("busy",), "source": ("output", "tool", "cpu"), "wkind": ("command", "subagent", "child", "timer"),
          "pstate": ("busy", "idle", "zombie"), "probe": ("work", "proc")}
 STRINGS = ("run", "ref", "work", "action", "start", "cmd")
@@ -91,19 +91,16 @@ def invalid(ev: Any) -> str | None:
             return f"missing {k}"
     if ev["v"] != 1:
         return "unknown version"
-    if ev["kind"] not in REQUIRED:
+    if not isinstance(ev["kind"], str) or ev["kind"] not in REQUIRED:
         return "unknown kind"
     if not isinstance(ev["eid"], str) or isinstance(ev["t"], bool) or not isinstance(ev["t"], (int, float)):
         return "bad eid or t"
     if ev["t"] != ev["t"] or ev["t"] in (float("inf"), float("-inf")) or abs(ev["t"]) > MAX_T:
         return "bad t"
-    for k, v in ev.items():
-        for x in (k, v):
-            if isinstance(x, str):
-                try:
-                    x.encode("utf-8")
-                except UnicodeEncodeError:
-                    return "invalid unicode"  # a lone surrogate cannot be logged or hashed
+    try:
+        dumps(ev).encode("utf-8")
+    except (UnicodeEncodeError, ValueError, TypeError):
+        return "invalid unicode"  # a lone surrogate, at any depth, cannot be logged or hashed
     if ev["kind"] != "tick" and not isinstance(ev.get("session"), str):
         return "missing session"
     for k in REQUIRED[ev["kind"]]:
@@ -244,9 +241,12 @@ class _Ctx:
 
     def __init__(self, st: State, p: Policy) -> None:
         self.st, self.p, self.out = st, p, []
+        self.at: float | None = None  # while a timer fires: its due, so what it emits and arms counts from then
 
     @property
     def now(self) -> float:
+        if self.at is not None:
+            return self.at
         assert self.st.now is not None
         return self.st.now
 
@@ -539,9 +539,10 @@ def _fire(c: _Ctx, s: Session, kind: str, key: str) -> None:
                      f"{int(c.p.refused_ttl_s)} s")
 
 
-def _fire_due(c: _Ctx) -> None:
+def _fire_due(c: _Ctx, floor: float | None) -> None:
     st = c.st
-    while st._min_due is not None and st._min_due <= c.now:
+    end = c.now
+    while st._min_due is not None and st._min_due <= end:
         best: tuple[float, str, int, str] | None = None
         low: float | None = None
         for sid in sorted(st.sessions):
@@ -551,7 +552,7 @@ def _fire_due(c: _Ctx) -> None:
                     due = s.timers[kind][key]
                     if low is None or due < low:
                         low = due
-                    if due <= c.now:
+                    if due <= end:
                         cand = (due, sid, _TIMER_RANK[kind], key)
                         if best is None or cand < best:
                             best = cand
@@ -562,8 +563,12 @@ def _fire_due(c: _Ctx) -> None:
         s = st.sessions[sid]
         kind = TIMER_KINDS[rank]
         c.clear_timer(s, kind, key)
-        _fire(c, s, kind, key)
-        _sync_orphans(c, s)
+        c.at = due if floor is None else max(due, floor)  # at its due, never before the previous event
+        try:
+            _fire(c, s, kind, key)
+            _sync_orphans(c, s)
+        finally:
+            c.at = None
 
 
 # ---------------------------------------------------------------- events
@@ -730,10 +735,10 @@ def step(st: State, ev: dict[str, Any], p: Policy | None = None) -> tuple[State,
         s0 = st.sessions.get(sid)
         if s0 is not None and ev["eid"] in st._seen.get(sid, ()):
             return st, c.out  # C4: a duplicate eid is a no-op
-    t = float(ev["t"])
+    t, floor = float(ev["t"]), st.now
     if st.now is None or t > st.now:
         st.now = t
-    _fire_due(c)
+    _fire_due(c, floor)
     if kind == "tick":
         return st, c.out
     s = st.sessions.get(sid)

@@ -12,7 +12,7 @@ from typing import Any
 from . import __version__, log
 from .adapters import load as load_adapters
 from .config import Config, ConfigError, load as load_config
-from .core import STATES, Policy, State, dumps, fold, invalid
+from .core import STATES, Policy, State, dumps, fold, invalid, scrub
 from .store import StateDir, StateDirError, deliver, try_lock, warn
 
 EXIT_CONFIG, EXIT_STATE = 2, 75
@@ -40,11 +40,11 @@ def scan_once(cfg: Config, sd: StateDir, out: Any = sys.stdout, clock: Any = tim
                 warn(f"adapter {a.name}: {type(e).__name__}: {e}")
         t = float(clock())
         log.append(sd.events, [{"v": 1, "eid": f"tick|{t!r}", "t": t, "kind": "tick"}])
-        st, acts, bad = sd.fold_new(cfg.policy)
+        st, acts, bad = sd.fold_new(cfg.policy, cfg.exec_max_age_s)
         for a in acts:
             out.write(dumps(a) + "\n")
         deliver(sd, cfg.exec_command, cfg.templates, clock=clock, max_age=cfg.exec_max_age_s, st=st)
-        sd.fold_new(cfg.policy)  # fold the action results now, so status is current
+        sd.fold_new(cfg.policy, cfg.exec_max_age_s)  # fold the action results now, so status is current
         return 0
     finally:
         os.close(fd)
@@ -70,7 +70,7 @@ def cmd_ingest(args: argparse.Namespace) -> int:
         if not line.strip():
             continue
         try:
-            ev = json.loads(line)
+            ev = scrub(json.loads(line))
         except ValueError:
             warn(f"line {n}: not JSON; nothing appended")
             return EXIT_CONFIG
@@ -142,7 +142,7 @@ def cmd_status(args: argparse.Namespace) -> int:
     else:
         fd = try_lock(sd.lock)
         if fd is None:  # a scan is writing: show the cache it last saved, write nothing (C50b)
-            st, _, _ = sd.load(cfg.policy)
+            st, _, _ = sd.load(cfg.policy, any_policy=True)
         else:
             try:
                 st, _, _ = sd.fold_new(cfg.policy)

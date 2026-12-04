@@ -96,9 +96,9 @@ Fail-closed where a retry burns a turn. Auth, quota, config and cancel are never
 
 Fail-open where silence costs more. An unknown crash gets one bounded retry, a broken adapter is logged while the rest keep running, and unreadable OOM evidence leaves the cause to the text rules. Unknown liveness never triggers an automatic `continue`; it goes to a human.
 
-Delivery is at most once. Each action runs your command once, guarded by an `O_CREAT|O_EXCL` claim. A lost `retry`, `continue` or `resend` is caught by the 10 min recovery deadline; a lost `notify` is not. An action older than 10 min at delivery is recorded as failed and never run, so a policy edit or a newly configured `[exec]` never sends old decisions, and a retry, continue or resend whose session has moved on is never sent.
+Delivery is at most once. Each action runs your command once, guarded by an `O_CREAT|O_EXCL` claim. A lost `retry`, `continue` or `resend` is caught by the 10 min recovery deadline; a lost `notify` is not. An action that fell due more than 10 min before delivery is recorded as failed and never run, so a newly configured `[exec]` never sends old decisions. A policy edit refolds the log and sends only what the edited policy makes due now. A retry, continue or resend whose session has moved on is never sent.
 
-Every claim is a test. The 73 claims in `DESIGN.md` map to tests in `docs/CLAIMS.md`; C54 and C55 belong to the T3 adapter and are tested in `deadturn-t3`. The suite kills all 70 hand mutants of the core, store, config and adapters (`make verify`).
+Every claim is a test. The 73 claims in `DESIGN.md` map to tests in `docs/CLAIMS.md`; C54 and C55 belong to the T3 adapter and are tested in `deadturn-t3`. The suite kills all 81 hand mutants of the core, store, log, config, CLI and adapters (`make verify`).
 
 ## Layout
 
@@ -119,6 +119,7 @@ T3 Code support lives in a separate package, [`deadturn-t3`](https://github.com/
 - A Claude `SessionEnd` closes the session for good, including a retry still pending from a `StopFailure`; a resumed session with the same id is not reopened.
 - `now` is the largest event time seen. One event stamped in milliseconds instead of seconds pins every later timer; `deadturn ingest` checks types, not plausibility.
 - `state.json` keeps every event id per session, so it grows with the log; the scan numbers above are from a fresh state directory.
+- A watcher down for more than 10 min sends none of the backlog it finds, `notify` included: each action is recorded as failed in the log, where `deadturn status` and a replay still show it.
 - A process whose cwd the kernel will not show (another user's, or a non-dumpable one) is outside the orphan scan.
 
 ## Not in v0.1.0

@@ -252,3 +252,42 @@ def test_C50a_more_schema_fields_are_validated():
     for bad in (ev("turn_refused", 0, ref="m", reason="nope"), failed(0, "r", exit="1"), failed(0, "r", signal=9.5),
                 ev("work_started", 0, work="t", wkind="timer"), ev("proc_seen", 0, pid=1, start="1", pstate="idle", cmd=3)):
         assert invalid(bad) is not None, bad
+
+
+def test_C5a_no_field_value_crashes_the_fold_and_a_bad_line_is_skipped():
+    # every field of every kind, set to a value of the wrong shape, is either folded or skipped: never a crash
+    from deadturn.core.machine import REQUIRED
+    weird = ({}, [], [137], None, True, 1.5, -1, 10 ** 400, "x", float("nan"), {"m": "\ud83d"})
+    fields = {"v", "eid", "t", "kind", "session", "run", "marker", "due", "ref", "reason", "source", "work", "wkind",
+              "pid", "start", "pstate", "cmd", "action", "ok", "probe", "error", "exit", "signal", "oom", "vanished",
+              "label", "note"}
+    base = {"run": "r1", "marker": "done", "ref": "m1", "source": "tool", "work": "w1", "wkind": "command",
+            "pid": 7, "start": "1", "pstate": "busy", "action": "a", "ok": False, "probe": "work"}
+    for kind, req in REQUIRED.items():
+        stream = []
+        for i, (f, w) in enumerate((f, w) for f in sorted(fields) for w in weird):
+            s = f"s{i}"
+            good = ev(kind, 50, s, **{k: base[k] for k in req})
+            stream += [started(0, "r1", s=s), ev("work_started", 1, s, work="w0", wkind="command"), dict(good, **{f: w})]
+        st, acts = fold(stream + [tick(5000)])
+        dumps(st.to_dict()).encode()
+        for a in acts:
+            dumps(a).encode()
+    # a non-string kind is reported, not raised
+    from deadturn.core import invalid
+    assert invalid(dict(tick(0), kind={})) is not None
+    assert invalid(failed(0, "r", error={"m": "\ud83d"})) is not None
+
+
+def test_C6a_a_timer_fires_at_its_due_whatever_the_tick_cadence():
+    # one late tick and a tick every second give the same actions, at the same times
+    base = [started(0, "r1"), failed(10, "r1", "529 overloaded")]
+    _, sparse = fold(base + [tick(5000)])
+    _, dense = fold(base + ticks(11, 5000, 1.0))
+    assert [a["type"] for a in sparse] == ["retry", "notify"]
+    assert [dumps(a) for a in sparse] == [dumps(a) for a in dense]
+    retry, gone = sparse
+    assert 10 < retry["t"] < 100 and gone["kind"] == "no_restart" and gone["t"] == retry["t"] + 600
+    # a timer set already past fires at the previous event's time, never before it
+    _, acts = fold([started(0, "r1"), tick(50), ended(60, "r1", "wait_until", due=20.0), tick(70)])
+    assert [(a["type"], a["t"]) for a in acts] == [("continue", 60.0)]

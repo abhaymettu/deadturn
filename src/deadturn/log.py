@@ -7,14 +7,14 @@ import json
 import os
 from typing import Any, Iterator
 
-from .core import dumps
+from .core import dumps, scrub
 
 
 def append(path: str, events: list[dict[str, Any]]) -> None:
     """Append events as canonical lines under an exclusive flock. A torn last line is closed off first."""
     if not events:
         return
-    data = "".join(dumps(e) + "\n" for e in events).encode()
+    data = "".join(dumps(scrub(e)) + "\n" for e in events).encode()  # a cut character never fails a write
     fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_APPEND, 0o644)
     try:
         fcntl.flock(fd, fcntl.LOCK_EX)

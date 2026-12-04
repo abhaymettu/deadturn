@@ -20,6 +20,7 @@ from concurrent.futures import ThreadPoolExecutor
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 M, C, S = "core/machine.py", "core/classify.py", "store.py"
 CF, CLI, PR, CN, JL = "config.py", "cli.py", "adapters/proc.py", "core/canon.py", "adapters/jsonl.py"
+L, PO = "log.py", "core/policy.py"
 
 
 def k(*ids: str) -> str:
@@ -157,7 +158,10 @@ MUTANTS = [
     ("M47", "stale actions run", [(S, "        if age > max_age:", "        if False:")], k("C46b")),
     ("M48", "torn outbox line left open", [(S, "                if f.tell() > 0:\n", "                if False:\n")], k("C46c")),
     ("M49", "status folds while a scan holds the lock",
-     [(CLI, "            st, _, _ = sd.load(cfg.policy)\n", "            st, _, _ = sd.fold_new(cfg.policy)\n")], k("C50b")),
+     [(CLI, "            st, _, _ = sd.load(cfg.policy, any_policy=True)\n", "            st, _, _ = sd.fold_new(cfg.policy)\n")],
+     k("C50b")),
+    ("M81", "status under the lock drops a cache from another policy",
+     [(CLI, "sd.load(cfg.policy, any_policy=True)", "sd.load(cfg.policy)")], k("C50b")),
     ("M50", "unreadable pidfile means vanished",
      [(PR, '                return last if last is not None and last.start == pa["start"] else None', "                return None")],
      k("C51")),
@@ -166,8 +170,7 @@ MUTANTS = [
            "                mine |= _ancestors(procs, agent.pid)\n", "            mine = set()\n")], k("C53")),
     ("M52", "policy regex not compiled at load", [(CF, '                    _regex(r[1], f"[policy] {k}")',
                                                    "                    pass")], k("C49")),
-    ("M53", "policy edit re-emits history", [(S, "        if off == 0 and self.folded_to:", "        if False:")],
-     k("C46b")),
+    ("M53", "policy edit re-emits history", [(S, ' and a["t"] >= since]', "]")], k("C46b")),
     ("M54", "cache saved before the outbox",
      [(S, "        if acts:  # outbox first", "        self.save(st, r.offset, bad + r.bad, p)\n        if acts:  # outbox first"),
       (S, "        self.save(st, r.offset, bad + r.bad, p)\n        return st, acts",
@@ -203,10 +206,23 @@ MUTANTS = [
     ("M66", "cache check hashes only the head", [(S, "                left = offset\n", "                left = min(offset, 4096)\n")],
      k("C47")),
     ("M67", "huge integer times accepted", [(M, ' or abs(ev["t"]) > MAX_T:', ":")], k("C5a")),
-    ("M68", "lone surrogates accepted", [(M, '                    return "invalid unicode"', "                    pass")], k("C5a")),
+    ("M68", "lone surrogates accepted", [(M, '        return "invalid unicode"', "        pass")], k("C5a")),
     ("M69", "every outbox append starts a new line", [(S, '                    torn = f.read(1) != b"\\n"', "                    torn = True")],
      k("C46c")),
     ("M70", "turn_refused reason unchecked", [(M, '        return "bad reason"', "        pass")], k("C50a")),
+    ("M71", "policy edit swallows what is due now", [(S, "        if refold and acts:", "        if refold:\n            acts = []\n        if False:")],
+     k("C46b")),
+    ("M72", "policy edit re-appends what the outbox has", [(S, 'a["id"] not in have and ', "")], k("C46b")),
+    ("M73", "a timer fires at the event that reached it", [(M, "        c.at = due if floor is None else max(due, floor)", "        c.at = None")],
+     k("C6a")),
+    ("M74", "a non-string kind is hashed", [(M, "    if not isinstance(ev[\"kind\"], str) or ev", "    if ev")], k("C5a")),
+    ("M75", "a cut character fails the append", [(L, "dumps(scrub(e))", "dumps(e)")], k("C5a")),
+    ("M76", "a jsonl source drops a cut character", [(JL, "map(scrub, r)", "r")], k("C5a")),
+    ("M77", "a jsonl source rewritten in place keeps its offset", [(JL, ' or cur.get("mark") != self._mark(off)', "")],
+     k("C50f")),
+    ("M78", "NaN accepted under [policy]", [(PO, 'not 0 <= v < float("inf")', "v < 0")], k("C49")),
+    ("M79", "the configured [exec] max_age_s is ignored", [(CLI, "max_age=cfg.exec_max_age_s", "max_age=600.0")], k("C46b")),
+    ("M80", "the pidfile fallback ignores the start", [(PR, 'last.start == pa["start"]', "True")], k("C51")),
 ]
 
 

@@ -93,8 +93,8 @@ class Policy:
                     raise ValueError(f"{k} must be a non-negative integer")
                 out[k] = v
             else:
-                if not isinstance(v, (int, float)) or isinstance(v, bool) or v < 0:
-                    raise ValueError(f"{k} must be a non-negative number")
+                if not isinstance(v, (int, float)) or isinstance(v, bool) or not 0 <= v < float("inf"):
+                    raise ValueError(f"{k} must be a finite non-negative number")  # NaN would stop every timer
                 out[k] = float(v)
         return replace(cls(), **out)
 

@@ -91,8 +91,9 @@ class StateDir:
             return ""
         return h.hexdigest()[:16]
 
-    def load(self, p: Policy) -> tuple[State, int, int]:
-        """(state, offset, bad lines). A missing, unparsable or stale cache is rebuilt from the log (C47)."""
+    def load(self, p: Policy, any_policy: bool = False) -> tuple[State, int, int]:
+        """(state, offset, bad lines). A missing, unparsable or stale cache is rebuilt from the log (C47).
+        `any_policy` accepts a cache folded under another policy (status while a scan holds the lock)."""
         self.folded_to = 0
         try:
             size = os.path.getsize(self.events)
@@ -104,7 +105,7 @@ class StateDir:
             off = d["offset"]
             if not (isinstance(off, int) and 0 <= off <= size and d["tail"] == self._tail(off)):
                 raise ValueError("stale")
-            if d["policy"] != policy_hash(p):
+            if d["policy"] != policy_hash(p) and not any_policy:
                 self.folded_to = off
                 raise ValueError("policy changed")
             return State.from_dict(d["state"]), off, int(d["bad"])
@@ -116,16 +117,30 @@ class StateDir:
                                              "policy": policy_hash(p), "state": st.to_dict()},
                                             sort_keys=True, separators=(",", ":")))
 
-    def fold_new(self, p: Policy) -> tuple[State, list[dict[str, Any]], int]:
-        """Fold events past the cached offset; append new actions to the outbox. Returns (state, new actions, bad)."""
+    def _outbox_ids(self) -> set[str]:
+        ids = set()
+        try:
+            with open(self.outbox, encoding="utf-8", errors="replace") as f:
+                for line in f:
+                    try:
+                        ids.add(json.loads(line)["id"])
+                    except (ValueError, KeyError, TypeError):
+                        continue
+        except FileNotFoundError:
+            pass
+        return ids
+
+    def fold_new(self, p: Policy, max_age: float = MAX_AGE_S) -> tuple[State, list[dict[str, Any]], int]:
+        """Fold events past the cached offset; append new actions to the outbox. Returns (state, new actions, bad).
+        After a policy edit the whole log is refolded under the new policy: an action it makes that is already in
+        the outbox, or is older than `max_age` (history), is dropped; the rest are due now and go out (C46b)."""
         st, off, bad = self.load(p)
-        if off == 0 and self.folded_to:
-            # policy edited: refold what was already decided without emitting it again (C46b)
-            h = log.Reader(self.events, 0, end=self.folded_to)
-            st, _ = fold(h, p, st)
-            off, bad = h.offset, h.bad
+        refold = off == 0 and self.folded_to > 0
         r = log.Reader(self.events, off)
         st, acts = fold(r, p, st)
+        if refold and acts:
+            have, since = self._outbox_ids(), (st.now or 0.0) - max_age
+            acts = [a for a in acts if a["id"] not in have and a["t"] >= since]
         if acts:  # outbox first: a crash before the cache save refolds and re-appends, and claims dedupe (C46c)
             with open(self.outbox, "a+b") as f:
                 f.seek(0, os.SEEK_END)

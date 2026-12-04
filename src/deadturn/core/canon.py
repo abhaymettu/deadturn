@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from typing import Any
 
 
@@ -16,6 +17,21 @@ def _round(obj: Any) -> Any:
         return {k: _round(v) for k, v in obj.items()}
     if isinstance(obj, (list, tuple)):
         return [_round(v) for v in obj]
+    return obj
+
+
+_SURROGATE = re.compile("[\ud800-\udfff]")
+
+
+def scrub(obj: Any) -> Any:
+    """Replace each lone surrogate, at any depth, with U+FFFD: a producer that cut an emoji in half must not lose
+    the event or block its source (C5a). Keys and values both."""
+    if isinstance(obj, str):
+        return _SURROGATE.sub("\ufffd", obj)
+    if isinstance(obj, dict):
+        return {scrub(k): scrub(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [scrub(v) for v in obj]
     return obj
 
 

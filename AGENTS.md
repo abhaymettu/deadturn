@@ -14,7 +14,7 @@ deadturn decides retry, continue or human for coding-agent sessions it does not 
 | `src/deadturn/hooks.py` | Claude Code and Codex payload mappers. |
 | `src/deadturn/adapters/` | `jsonl` (tail a file) and `proc` (pids, cgroup `memory.events`, systemd-oomd journal, CPU, workdir processes). |
 | `src/deadturn/cli.py` | `scan`, `watch`, `ingest`, `hook`, `replay`, `status`. |
-| `tests/mutate.py` | Hand mutants M1 to M70; each must fail the claim tests. |
+| `tests/mutate.py` | Hand mutants M1 to M81; each must fail the claim tests. |
 | `tests/vectors/` | Golden vectors and their expected actions. Regenerate with `make vectors`, never hand-edit. |
 | `scripts/` | `make_vectors.py`, `claims.py` (writes `docs/CLAIMS.md`), `bench.py` (README numbers). |
 

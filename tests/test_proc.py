@@ -222,3 +222,11 @@ def test_C53_a_scan_that_reads_no_cwd_is_a_probe_failure(tmp_path, monkeypatch):
     finally:
         _kill(agent)
         _kill(gone)
+
+
+def test_C51_pidfile_fallback_holds_only_for_the_same_start(tmp_path):
+    from deadturn.adapters.proc import Proc
+    a = _adapter(tmp_path, tmp_path / "missing.pid")
+    procs = {42: Proc(42, 1, "1000", "S", 0.0, "agent")}
+    assert a._agent(a.sessions[0], procs, {"pid": 42, "start": "1000"}) is procs[42]
+    assert a._agent(a.sessions[0], procs, {"pid": 42, "start": "999"}) is None  # the pid now names another process

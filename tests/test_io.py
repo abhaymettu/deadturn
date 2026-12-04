@@ -129,7 +129,8 @@ def test_C49_invalid_config_exits_2_unwritable_state_exits_75(tmp_path, capsys):
     cfg = tmp_path / "bad.toml"
     for text in ("[policy]\nmax_retries = -1\n", "[policy]\nnope = 1\n", "this is not toml", "[markers]\nrules = "
                  "[[\"(\", \"done\"]]\n", "[[session]]\nid = \"a\"\n",
-                 "[policy]\nretryable = [[\"x\", \"(\"]]\n", "[exec]\nmax_age_s = -1\n"):
+                 "[policy]\nretryable = [[\"x\", \"(\"]]\n", "[exec]\nmax_age_s = -1\n",
+                 "[policy]\nidle_s = nan\n", "[policy]\nsilent_s = inf\n", "[exec]\nmax_age_s = nan\n"):
         cfg.write_text(text)
         assert main(["--config", str(cfg), "--state-dir", str(tmp_path / "s"), "scan"]) == 2
         assert not os.path.exists(tmp_path / "s" / "events.jsonl")
@@ -319,8 +320,18 @@ def test_C46b_old_actions_are_never_delivered(tmp_path):
     sent = len(open(got2).readlines()) if got2.exists() else 0
     from deadturn.core import Policy
     cfg.policy = Policy.from_dict({"max_retries": 3})
-    assert scan_once(cfg, sd, _Null()) == 0
+    before, out = open(sd.outbox).read(), _Lines()
+    assert scan_once(cfg, sd, out) == 0
     assert (len(open(got2).readlines()) if got2.exists() else 0) == sent
+    assert out.lines == [] and open(sd.outbox).read() == before  # history is neither printed nor queued
+
+
+class _Lines:
+    def __init__(self):
+        self.lines = []
+
+    def write(self, s):
+        self.lines.append(s)
 
 
 def test_C46c_outbox_is_written_before_the_cache_and_a_torn_line_is_closed(tmp_path, monkeypatch):
@@ -409,3 +420,133 @@ def test_C46c_a_valid_outbox_gets_no_blank_line(tmp_path):
     log.append(sd.events, [started(0, "r1", s="b"), failed(10, "r1", "401 unauthorized", s="b")])
     sd.fold_new(Policy())
     assert "\n\n" not in open(sd.outbox).read()
+
+
+def test_C5a_a_cut_character_never_drops_or_blocks_an_event(tmp_path):
+    # a producer that cuts an emoji in half writes a lone surrogate: it is replaced with U+FFFD on the way in
+    sd = _sd(tmp_path)
+    src = tmp_path / "agent.jsonl"
+    with open(src, "w") as f:
+        f.write(json.dumps(started(0, "r1", s="a")) + "\n")
+        f.write(json.dumps(failed(10, "r1", "overloaded \ud83d", s="a")) + "\n")
+        f.write('{"v": 1, "eid": "k", "t": 11, "kind": {}, "session": "a"}\n')
+        f.write(json.dumps(started(20, "r2", s="b")) + "\n")
+    cfg = Config(jsonl=[str(src)])
+    assert scan_once(cfg, sd, _Null(), clock=lambda: 30.0) == 0
+    evs = [e for e in log.read_all(sd.events)[0] if e["kind"] != "tick"]
+    assert [e["kind"] for e in evs] == ["turn_started", "run_failed", "turn_started"]
+    assert evs[1]["error"] == "overloaded �"
+    assert sd.cursor(cfg_name(cfg)) is not None
+    # the Claude hook keeps the death
+    from deadturn.hooks import run_hook
+    raw = json.dumps({"session_id": "c", "hook_event_name": "UserPromptSubmit", "prompt": "go"})
+    run_hook("claude", raw, sd, cfg, now=40.0)
+    raw = json.dumps({"session_id": "c", "hook_event_name": "StopFailure", "error": "529 overloaded \ud83d"})
+    run_hook("claude", raw, sd, cfg, now=41.0)
+    last = log.read_all(sd.events)[0][-1]
+    assert last["kind"] == "run_failed" and last["error"] == "529 overloaded �"
+    # ingest keeps the line too
+    line = json.dumps(failed(50, "r9", "x \udfff", s="d")) + "\n"
+    r = subprocess.run([sys.executable, "-m", "deadturn", "--config", os.devnull, "--state-dir", sd.path, "ingest"],
+                       input=line, capture_output=True, text=True)
+    assert r.returncode == 0
+    assert log.read_all(sd.events)[0][-1]["error"] == "x �"
+
+
+def cfg_name(cfg):
+    from deadturn.adapters.jsonl import JsonlAdapter
+    return JsonlAdapter(cfg.jsonl[0]).name
+
+
+def test_C50f_jsonl_source_rewritten_in_place_past_the_old_offset_is_read_from_its_start(tmp_path):
+    from deadturn.adapters.jsonl import JsonlAdapter
+    src = tmp_path / "agent.jsonl"
+    src.write_text("".join(json.dumps(started(i, f"r{i}", s="a")) + "\n" for i in range(5)))
+    a = JsonlAdapter(str(src))
+    evs, cur = a.poll(None)
+    assert len(evs) == 5
+    with open(src, "w") as f:  # the runner reopens its file with "w" and writes more than before, same inode
+        f.write("".join(json.dumps(started(100 + i, f"n{i}", s="a")) + "\n" for i in range(12)))
+    evs, cur = a.poll(cur)
+    assert [e["run"] for e in evs] == [f"n{i}" for i in range(12)]
+    with open(src, "a") as f:  # a plain append is still read from the cursor
+        f.write(json.dumps(started(200, "z", s="a")) + "\n")
+    evs, cur = a.poll(cur)
+    assert [e["run"] for e in evs] == ["z"]
+
+
+def _scans(cfg, sd, t0, t1, every=15):
+    t = t0
+    while t < t1:
+        scan_once(cfg, sd, _Null(), clock=lambda t=t: t)
+        t += every
+
+
+def _sent(got):
+    return [(a["type"], a["kind"]) for a in map(json.loads, open(got))] if os.path.exists(got) else []
+
+
+def test_C46b_a_policy_edit_sends_what_is_due_now_and_not_history(tmp_path):
+    from deadturn.core import Policy
+    now = time.time()
+    # a turn silent for 1,000 s when silent_s drops from 1,800 to 900: hung is due now
+    sd, got = StateDir(str(tmp_path / "a")), tmp_path / "a.got"
+    cfg = Config(exec_command=["sh", "-c", f"cat >> {got}"])
+    log.append(sd.events, [started(now - 1000, "r1")])
+    _scans(cfg, sd, now - 990, now)
+    assert _sent(got) == []
+    cfg.policy = Policy.from_dict({"silent_s": 900})
+    _scans(cfg, sd, now, now + 600)
+    assert _sent(got) == [("notify", "hung")]
+    # SUSPECT for 400 s when idle_s drops from 600 to 300: the continue goes out, no no_restart for a phantom
+    sd, got = StateDir(str(tmp_path / "b")), tmp_path / "b.got"
+    cfg = Config(exec_command=["sh", "-c", f"cat >> {got}"])
+    log.append(sd.events, [started(now - 1000, "r1"), ended(now - 400, "r1", "none")])
+    _scans(cfg, sd, now - 390, now)
+    cfg.policy = Policy.from_dict({"idle_s": 300})
+    _scans(cfg, sd, now, now + 60)
+    assert _sent(got) == [("continue", "continue")]
+    # a death logged in the same scan as the edit is decided under the new policy and sent
+    sd, got = StateDir(str(tmp_path / "c")), tmp_path / "c.got"
+    cfg = Config(exec_command=["sh", "-c", f"cat >> {got}"])
+    log.append(sd.events, [started(now - 100, "r1")])
+    _scans(cfg, sd, now - 90, now)
+    log.append(sd.events, [failed(now - 5, "r1", "401 unauthorized")])
+    cfg.policy = Policy.from_dict({"silent_s": 900})
+    scan_once(cfg, sd, _Null(), clock=lambda: now)
+    assert _sent(got) == [("notify", "fail_closed")]
+    # an action already in the outbox is not appended again by the refold
+    ids = [json.loads(x)["id"] for x in open(sd.outbox)]
+    cfg.policy = Policy.from_dict({"silent_s": 800})
+    scan_once(cfg, sd, _Null(), clock=lambda: now + 1)
+    assert [json.loads(x)["id"] for x in open(sd.outbox)] == ids
+
+
+def test_C46b_a_stale_action_is_claimed_and_the_configured_age_is_used(tmp_path):
+    now = time.time()
+    sd, got = _sd(tmp_path), tmp_path / "got"
+    log.append(sd.events, [started(now - 400, "r1"), failed(now - 300, "r1", "401 unauthorized")])
+    cfg = Config(exec_command=["sh", "-c", f"cat >> {got}"], exec_max_age_s=200.0)
+    scan_once(cfg, sd, _Null(), clock=lambda: now)
+    assert _sent(got) == []
+    act = json.loads(open(sd.outbox).readline())
+    assert os.path.exists(os.path.join(sd.claims, act["id"]))
+    cfg.exec_max_age_s = 600.0
+    scan_once(cfg, sd, _Null(), clock=lambda: now + 1)
+    assert _sent(got) == []  # claimed once, never run later
+
+
+def test_C50b_status_during_a_scan_after_a_policy_edit_shows_the_saved_cache(tmp_path, capsys):
+    from deadturn.core import Policy
+    sd = _sd(tmp_path)
+    log.append(sd.events, [started(0, "r1"), failed(10, "r1", "401 unauthorized")])
+    sd.fold_new(Policy())
+    cfg = tmp_path / "edited.toml"
+    cfg.write_text("[policy]\nsilent_s = 900\n")
+    fd = try_lock(sd.lock)
+    try:
+        capsys.readouterr()
+        assert main(["--config", str(cfg), "--state-dir", sd.path, "status"]) == 0
+        assert capsys.readouterr().out.startswith("s ")
+    finally:
+        os.close(fd)
