@@ -39,6 +39,7 @@ C2 is also decided across machines: CI replays the committed vectors on Linux an
 | C28 | `test_breaker.py::test_C28_no_restart_after_recover_s` | - |
 | C29 | `test_vectors.py::test_C29_wave_old_policy_leaves_five_default_leaves_none` | - |
 | C30 | `test_liveness.py::test_C30_queued_never_started_is_a_stuck_death_fast_backoff` | - |
+| C30c | `test_liveness.py::test_C30c_queued_run_withdrawn_before_start_is_never_stuck` | M35 |
 | C30b | `test_liveness.py::test_C30b_stuck_timer_clears_queued_one_death_one_retry` | M30 |
 | C30a | `test_liveness.py::test_C30a_turn_end_without_start_leaves_new_and_is_never_healthy` | - |
 | C31 | `test_liveness.py::test_C31_turn_refused_changes_neither_lifecycle_nor_breaker` | M15 |

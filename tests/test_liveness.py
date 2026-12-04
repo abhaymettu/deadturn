@@ -33,6 +33,23 @@ def test_C30b_stuck_timer_clears_queued_one_death_one_retry():
     assert r.s().state in ("RECOVERING", "ESCALATED")
 
 
+def test_C30c_queued_run_withdrawn_before_start_is_never_stuck():
+    # a queued message cancelled before it starts: the adapter reports its end, which clears queued
+    r = Run()
+    r(ev("run_queued", 0, run="q1"), ended(5, "q1", "wait"), ticks(6, 2000, 10))
+    assert r.s().queued is None and r.s().state == "WAITING"
+    assert r.s().pending is None and not r.of("retry")
+    # behind a live turn, withdrawn while that turn runs
+    r = Run()
+    r(started(0, "r1"), ev("run_queued", 10, run="q1"), ended(20, "q1", "wait"), ended(30, "r1"))
+    r(ticks(31, 2000, 10))
+    assert r.s().pending is None and not r.of("retry")
+    # an end for another run keeps the queued message under watch (C30)
+    r = Run()
+    r(started(0, "r1"), ev("run_queued", 10, run="q1"), ended(30, "r1"), ticks(31, 400, 10))
+    assert [a["cls"] for a in r.of("retry")] == ["stuck"]
+
+
 def test_C30a_turn_end_without_start_leaves_new_and_is_never_healthy():
     r = Run()
     r(ended(500, "r1"))
