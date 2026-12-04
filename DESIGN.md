@@ -314,7 +314,7 @@ Canonical JSON: `sort_keys=True`, `separators=(",", ":")`, floats via `repr` rou
 
 ## 12. Claims
 
-Each claim names the test that decides it. Stage 2 runs `design-gate claims` on this file and maps each locked claim ID to a test name containing it.
+Each claim names the test that decides it. `docs/CLAIMS.md` maps each claim ID to the tests whose names contain it.
 
 Core purity and replay
 
@@ -404,7 +404,7 @@ Adapters and I/O
 
 ## 13. Red-first test plan and mutation plan
 
-Order (Stage 2 slices, each red first):
+Order (build slices, each red first):
 
 1. **Walking skeleton:** event and action schemas, `step` with `NEW`, `RUNNING`, `ENDED`, `BACKOFF`, `ESCALATED`, the classifier, `replay`. Tests C1, C2, C4, C9 to C16. Then the full table and breaker (C5 to C8, C17 to C29).
 2. **Liveness slice:** `SUSPECT`, `WAITING`, `RECOVERING`, work, refused, orphans (C30 to C45).
@@ -452,4 +452,15 @@ Golden vectors in `tests/vectors/*.jsonl` (events in, actions expected), shared 
 | M33 | stuck timer allowed in `ESCALATED` | C34b |
 | M34 | `run_queued` accepted in `ESCALATED` | C34b |
 
-Stage 2 measurements for the README, each from a committed script: replay throughput (events per second) on a 100,000-event vector; one `scan` pass with 50 sessions and the `proc` adapter, p50 and p99 wall time on the Linux VPS and on Apple silicon; C29 and C39 vectors before and after. No README number without its script.
+Measurements for the README, each from a committed script (`scripts/bench.py`): replay throughput (events per second) on a 100,000-event vector; one `scan` pass with 50 sessions and the `proc` adapter, p50 and p99 wall time on the Linux VPS and on Apple silicon; C29 and C39 vectors before and after. No README number without its script.
+
+## 14. Implementation notes (v0.1.0)
+
+Where the code fixes a detail the sections above leave open:
+
+1. **Stuck with work pending.** A stuck timer that fires while `W` is non-empty does nothing; when `W` next empties it re-arms at `max(queued.t, left_running_at, W emptied at) + stuck_s`.
+2. **Hung with work pending.** Awaited work pauses the silence clock: when `W` empties in `RUNNING`, silence is measured from that moment, not from the last progress before the work began.
+3. **Process ids in the `proc` adapter.** The descendant tree is built from the parent pid of every process (one read of `/proc` or `ps` per pass), which equals the `task/*/children` walk. A `proc_seen` whose `pstate` changes carries the poll time in its `eid`, so each change is a new event. The agent pid comes from a pidfile or a `cmdline` regex; Claude Code hook payloads carry no pid.
+4. **Classifier rules** are part of the policy (`[classifier]` replaces the `transient`, `fail_closed` and `retryable` lists), so a replay under another policy can also replay another rule table.
+5. **Claude Code turns** carry no turn id, so the shim numbers prompts per session under the state directory; `Stop` and `StopFailure` take the current number.
+6. **Delivery** runs `exec.command` in its own process group and kills the group at 30 s.
