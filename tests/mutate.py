@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Hand mutants M1 to M89 (DESIGN 13). Each breaks one claimed property; the claim tests named must fail on it.
+"""Hand mutants M1 to M96 (DESIGN 13). Each breaks one claimed property; the claim tests named must fail on it.
 
 usage: python3 tests/mutate.py [--workers N] [--only M7]
 The unmutated suite must pass first. Each mutant runs in its own copy of src/ and tests/, and is killed when its
@@ -27,7 +27,8 @@ def k(*ids: str) -> str:
     return " or ".join(f"{i}_" for i in ids)
 
 
-# (id, description, [(file, old, new), ...], test selector)
+# (id, description, [(file, old, new), ...], test selector[, platform]): a mutant with a platform edits code only
+# that platform runs (M60: the /proc cwd read), so elsewhere no test can reach it and it is reported, not run.
 MUTANTS = [
     ("M1", "fail-closed rules checked after retryable", [(C, """    # 3. Fail-closed: a retry cannot fix these.
     for cls, pattern in p.fail_closed:
@@ -206,7 +207,7 @@ MUTANTS = [
      [(PR, 'root = os.path.realpath(os.path.expanduser(s["workdir"]))', 'root = s["workdir"]')], k("C53")),
     ("M60", "a scan that reads no cwd is silent",
      [(PR, "        if pids and not out and denied is not None:\n            raise denied", "        if False:\n            raise denied")],
-     k("C53")),
+     k("C53"), "linux"),
     ("M61", "truncated jsonl source keeps its offset",
      [(JL, 'if not isinstance(off, int) or off > st.st_size or cur.get("ino", ino) != ino or cur.get("mark") != self._mark(off):',
        "if not isinstance(off, int):")],
@@ -272,7 +273,7 @@ def copy_tree(dst: str) -> None:
 
 
 def run_mutant(m: tuple) -> tuple[str, str, str]:
-    mid, desc, edits, selector = m
+    mid, desc, edits, selector = m[:4]
     with tempfile.TemporaryDirectory(prefix=f"deadturn-{mid}-") as d:
         copy_tree(d)
         for rel, old, new in edits:
@@ -296,6 +297,10 @@ def main() -> int:
             print("baseline suite fails: fix it before mutating")
             return 1
     todo = [m for m in MUTANTS if a.only in (None, m[0])]
+    for m in todo:
+        if len(m) > 4 and not sys.platform.startswith(m[4]):
+            print(f"{m[0]:4} n/a       {m[1]} ({m[4]} only, not run on {sys.platform})")
+    todo = [m for m in todo if len(m) < 5 or sys.platform.startswith(m[4])]
     with ThreadPoolExecutor(max_workers=a.workers) as ex:
         results = list(ex.map(run_mutant, todo))
     bad = 0
