@@ -1,0 +1,23 @@
+{
+  "cpus": 8,
+  "platform": "Linux x86_64",
+  "python": "3.14.6",
+  "replay": {
+    "events": 100000,
+    "events_per_s": 95966,
+    "seconds": 1.042
+  },
+  "scan": {
+    "p50_ms": 44.9,
+    "p99_ms": 80.2,
+    "scans": 30,
+    "sessions": 50
+  },
+  "vectors": {
+    "C29_left_dead_default": 0,
+    "C29_left_dead_old_policy": 5,
+    "C39_sessions": 105,
+    "C39_stall_actions_deadturn": 7,
+    "C39_stall_actions_naive": 105
+  }
+}
