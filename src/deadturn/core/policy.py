@@ -74,8 +74,9 @@ class Policy:
                 if not isinstance(v, (list, tuple)):
                     raise ValueError(f"{k} must be a list")
                 if k.endswith("_steps"):
-                    if not v or not all(isinstance(x, (int, float)) and not isinstance(x, bool) and x >= 0 for x in v):
-                        raise ValueError(f"{k} must be a non-empty list of non-negative numbers")
+                    if not v or not all(isinstance(x, (int, float)) and not isinstance(x, bool)
+                                        and 0 <= x < float("inf") for x in v):
+                        raise ValueError(f"{k} must be a non-empty list of finite non-negative numbers")
                     out[k] = tuple(float(x) for x in v)
                 else:
                     rules = []

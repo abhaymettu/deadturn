@@ -249,7 +249,7 @@ def test_C5a_times_beyond_float_range_and_bad_unicode_are_invalid():
 def test_C50a_more_schema_fields_are_validated():
     from deadturn.core import invalid
     assert invalid(ev("turn_refused", 0, ref="m", reason="busy")) is None
-    for bad in (ev("turn_refused", 0, ref="m", reason="nope"), failed(0, "r", exit="1"), failed(0, "r", signal=9.5),
+    for bad in (dict(started(0, "r"), v=True), ev("turn_refused", 0, ref="m", reason="nope"), failed(0, "r", exit="1"), failed(0, "r", signal=9.5),
                 ev("work_started", 0, work="t", wkind="timer"), ev("proc_seen", 0, pid=1, start="1", pstate="idle", cmd=3)):
         assert invalid(bad) is not None, bad
 

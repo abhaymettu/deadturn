@@ -388,3 +388,16 @@ def test_C32_a_resend_is_a_recovery_and_its_failed_delivery_goes_to_a_human():
     assert len(rs) == 1 and r.s().state == "RECOVERING"
     r(ev("action_result", 11, action=rs[0]["id"], ok=False))
     assert r.s().state == "ESCALATED" and len(r.of("notify", "retry_undelivered")) == 1
+
+
+def test_C32_a_resend_on_entering_suspect_is_a_recovery_too():
+    # a turn that ends with no marker, or a roll, runs the resend check on entering SUSPECT
+    for last in (lambda: ended(10, "r1", "none"), lambda: ev("roll", 10, run="r1")):
+        r = Run()
+        r(started(0, "r1"), ev("turn_refused", 1, ref="m1"), last())
+        rs = r.of("resend")
+        assert len(rs) == 1 and r.s().state == "RECOVERING" and r.s().recovery == [rs[0]["id"]]
+        r(ev("action_result", 11, action=rs[0]["id"], ok=False))
+        assert r.s().state == "ESCALATED" and len(r.of("notify", "retry_undelivered")) == 1
+        r(tick(5000))
+        assert r.of("continue") == []  # the stall timer left behind never fires a continue

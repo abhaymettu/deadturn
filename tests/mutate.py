@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Hand mutants M1 to M70 (DESIGN 13). Each breaks one claimed property; the claim tests named must fail on it.
+"""Hand mutants M1 to M87 (DESIGN 13). Each breaks one claimed property; the claim tests named must fail on it.
 
 usage: python3 tests/mutate.py [--workers N] [--only M7]
 The unmutated suite must pass first. Each mutant runs in its own copy of src/ and tests/, and is killed when its
@@ -160,6 +160,16 @@ MUTANTS = [
     ("M49", "status folds while a scan holds the lock",
      [(CLI, "            st, _, _ = sd.load(cfg.policy, any_policy=True)\n", "            st, _, _ = sd.fold_new(cfg.policy)\n")],
      k("C50b")),
+    ("M82", "a resend on entering SUSPECT is not a recovery",
+     [(M, "    if ids:\n        c.clear_timer(s, \"stall\")\n        _recover(c, s, ids, run)\n", "    pass\n")], k("C32")),
+    ("M83", "infinite backoff steps accepted", [(PO, "and 0 <= x < float(\"inf\") for x in v", "and x >= 0 for x in v")],
+     k("C49")),
+    ("M84", "a deeply nested line is parsed into the fold", [(L, " or not shallow(ev):", ":")], k("C5a")),
+    ("M85", "the jsonl mark checks only the bytes before the cursor", [(JL, "head + f.read(", "f.read(")], k("C50f")),
+    ("M86", "a no_restart about a recovery action never run is sent",
+     [(S, "        elif isinstance(about, str) and _claim_note(sd, about) == NOT_RUN:", "        elif False:")], k("C46b")),
+    ("M87", "a boolean version accepted", [(M, '    if isinstance(ev["v"], bool) or ev["v"] != 1:', '    if ev["v"] != 1:')],
+     k("C50a")),
     ("M81", "status under the lock drops a cache from another policy",
      [(CLI, "sd.load(cfg.policy, any_policy=True)", "sd.load(cfg.policy)")], k("C50b")),
     ("M50", "unreadable pidfile means vanished",
@@ -207,7 +217,7 @@ MUTANTS = [
     ("M66", "cache check hashes only the head", [(S, "                left = offset\n", "                left = min(offset, 4096)\n")],
      k("C47")),
     ("M67", "huge integer times accepted", [(M, ' or abs(ev["t"]) > MAX_T:', ":")], k("C5a")),
-    ("M68", "lone surrogates accepted", [(M, '        return "invalid unicode"', "        pass")], k("C5a")),
+    ("M68", "lone surrogates accepted", [(M, '        return "unencodable value"', "        pass")], k("C5a")),
     ("M69", "every outbox append starts a new line", [(S, '                    torn = f.read(1) != b"\\n"', "                    torn = True")],
      k("C46c")),
     ("M70", "turn_refused reason unchecked", [(M, '        return "bad reason"', "        pass")], k("C50a")),

@@ -23,6 +23,21 @@ def _round(obj: Any) -> Any:
 _SURROGATE = re.compile("[\ud800-\udfff]")
 
 
+MAX_DEPTH = 64  # nesting levels an event may have; a deeper line is a bad line, never a RecursionError
+
+
+def shallow(obj: Any, limit: int = MAX_DEPTH) -> bool:
+    """True when `obj` nests no deeper than `limit` containers (an iterative walk: it cannot overflow)."""
+    stack = [(obj, 0)]
+    while stack:
+        x, d = stack.pop()
+        if isinstance(x, (dict, list)):
+            if d >= limit:
+                return False
+            stack.extend((v, d + 1) for v in (x.values() if isinstance(x, dict) else x))
+    return True
+
+
 def scrub(obj: Any) -> Any:
     """Replace each lone surrogate, at any depth, with U+FFFD: a producer that cut an emoji in half must not lose
     the event or block its source (C5a). Keys and values both."""

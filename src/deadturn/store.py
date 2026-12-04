@@ -225,16 +225,36 @@ def deliver(sd: StateDir, command: list[str] | None, templates: dict[str, str] |
         os.close(fd)
         age = float(clock()) - float(act.get("t", 0.0))
         sess = st.sessions.get(act["session"]) if st is not None else None
+        about = act.get("action") if act["type"] == "notify" else None
         if age > max_age:
-            ok, note = False, f"stale: emitted {int(age)} s ago, past max_age_s {int(max_age)}; not run"
+            note = f"stale: emitted {int(age)} s ago, past max_age_s {int(max_age)}; not run"
+        elif isinstance(about, str) and _claim_note(sd, about) == NOT_RUN:
+            note = f"about a recovery action that never ran ({about}); not sent"
         elif st is not None and act["type"] in RECOVERY_TYPES and (sess is None or act["id"] not in sess.recovery):
-            ok, note = False, "superseded: the session moved on before delivery; not run"
+            note = "superseded: the session moved on before delivery; not run"
+        else:
+            note = ""
+        if note:
+            ok = False
+            with open(claim, "w", encoding="utf-8") as f:
+                f.write(NOT_RUN)
         else:
             ok, note = run_exec(command, dumps(render(act, templates or {})) + "\n", timeout)
             ran += 1
         log.append(sd.events, [{"v": 1, "eid": f"result|{act['id']}", "t": clock(), "kind": "action_result",
                                 "session": act["session"], "action": act["id"], "ok": ok, "note": note}])
     return ran
+
+
+NOT_RUN = "not run"  # written into a claim whose action was recorded without running
+
+
+def _claim_note(sd: StateDir, aid: str) -> str:
+    try:
+        with open(os.path.join(sd.claims, os.path.basename(aid)), encoding="utf-8") as f:
+            return f.read()
+    except OSError:
+        return ""
 
 
 def try_lock(path: str) -> int | None:

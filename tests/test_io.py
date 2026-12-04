@@ -130,7 +130,8 @@ def test_C49_invalid_config_exits_2_unwritable_state_exits_75(tmp_path, capsys):
     for text in ("[policy]\nmax_retries = -1\n", "[policy]\nnope = 1\n", "this is not toml", "[markers]\nrules = "
                  "[[\"(\", \"done\"]]\n", "[[session]]\nid = \"a\"\n",
                  "[policy]\nretryable = [[\"x\", \"(\"]]\n", "[exec]\nmax_age_s = -1\n",
-                 "[policy]\nidle_s = nan\n", "[policy]\nsilent_s = inf\n", "[exec]\nmax_age_s = nan\n"):
+                 "[policy]\nidle_s = nan\n", "[policy]\nsilent_s = inf\n", "[exec]\nmax_age_s = nan\n",
+                 "[policy]\nfast_steps = [inf]\n", "[policy]\nslow_steps = [60, nan]\n"):
         cfg.write_text(text)
         assert main(["--config", str(cfg), "--state-dir", str(tmp_path / "s"), "scan"]) == 2
         assert not os.path.exists(tmp_path / "s" / "events.jsonl")
@@ -550,3 +551,51 @@ def test_C50b_status_during_a_scan_after_a_policy_edit_shows_the_saved_cache(tmp
         assert capsys.readouterr().out.startswith("s ")
     finally:
         os.close(fd)
+
+
+def test_C5a_deeply_nested_json_is_a_bad_line_not_a_crash(tmp_path):
+    deep = '{"v": 1, "eid": "d", "t": 1, "kind": "progress", "session": "a", "source": "tool", "x": ' + \
+        "[" * 5000 + "]" * 5000 + "}\n"
+    sd = _sd(tmp_path)
+    src = tmp_path / "agent.jsonl"
+    src.write_text(deep + json.dumps(started(2, "r1", s="a")) + "\n")
+    cfg = Config(jsonl=[str(src)])
+    assert scan_once(cfg, sd, _Null(), clock=lambda: 10.0) == 0
+    assert [e["kind"] for e in log.read_all(sd.events)[0] if e["kind"] != "tick"] == ["turn_started"]
+    assert sd.cursor(cfg_name(cfg)) is not None
+    mid = '{"v": 1, "eid": "m", "t": 1, "kind": "tick", "x": ' + "[" * 200 + "]" * 200 + "}\n"
+    with open(sd.events, "a") as f:
+        f.write(deep + mid)
+    assert log.read_all(sd.events)[1] == 2  # both counted bad: a log line past 64 levels is not an event
+    r = subprocess.run([sys.executable, "-m", "deadturn", "--config", os.devnull, "--state-dir", sd.path, "ingest"],
+                       input=deep, capture_output=True, text=True)
+    assert r.returncode == 2 and "Traceback" not in r.stderr
+
+
+def test_C50f_a_rewrite_of_the_first_line_alone_is_seen(tmp_path):
+    from deadturn.adapters.jsonl import JsonlAdapter
+    src = tmp_path / "agent.jsonl"
+    first = dict(started(0, "r0", s="a"), pad="x" * 6000)
+    rest = "".join(json.dumps(started(i, f"r{i}", s="a")) + "\n" for i in range(1, 4))
+    src.write_text(json.dumps(first) + "\n" + rest)
+    a = JsonlAdapter(str(src))
+    evs, cur = a.poll(None)
+    assert len(evs) == 4
+    src.write_text(json.dumps(dict(first, run="x0")) + "\n" + rest)  # same length, same last 6 KiB
+    evs, cur = a.poll(cur)
+    assert [e["run"] for e in evs] == ["x0", "r1", "r2", "r3"]
+
+
+def test_C46b_a_no_restart_for_a_recovery_action_never_run_is_not_sent(tmp_path):
+    # after an outage the retry is stale; the no_restart chained to it (600 s younger) must not blame it
+    from deadturn.core import Policy
+    sd, got = _sd(tmp_path), tmp_path / "got"
+    evs = [started(0, "r1"), failed(1, "r1", "out of memory")]
+    due = fold([dict(e) for e in evs], Policy())[0].sessions["s"].pending.due
+    log.append(sd.events, evs)
+    cfg = Config(exec_command=["sh", "-c", f"cat >> {got}"])
+    scan_once(cfg, sd, _Null(), clock=lambda: due + 650.0)
+    assert [a["kind"] for a in map(json.loads, open(sd.outbox))] == ["retry", "no_restart"]
+    assert _sent(got) == []
+    notes = [e["note"] for e in log.read_all(sd.events)[0] if e["kind"] == "action_result"]
+    assert notes[0].startswith("stale") and notes[1].startswith("about a recovery action that never ran")

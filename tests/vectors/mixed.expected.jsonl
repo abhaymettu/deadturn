@@ -42,7 +42,7 @@
 {"detail":"oom retry held: 20 retries in the last hour across sessions. out of memory","id":"bd5f3b1d8e054038","kind":"storm","level":"act","session":"b23","t":1764802188.174,"to":"parent","type":"notify"}
 {"detail":"crash retry held: 20 retries in the last hour across sessions. boom","id":"d7f4327800b59c8d","kind":"storm","level":"act","session":"b44","t":1764802211.394,"to":"parent","type":"notify"}
 {"detail":"quota: quota","id":"daefdce02a84fe10","kind":"fail_closed","level":"act","session":"b11","t":1764802290.5,"to":"parent","type":"notify"}
-{"detail":"no new turn within 600 s of the recovery action","id":"3574ab3d53e7b59c","kind":"no_restart","level":"act","session":"b09","t":1764802307.517,"to":"parent","type":"notify"}
+{"action":"3b05d3e1876473fd","detail":"no new turn within 600 s of the recovery action","id":"3574ab3d53e7b59c","kind":"no_restart","level":"act","session":"b09","t":1764802307.517,"to":"parent","type":"notify"}
 {"detail":"crash retry held: 20 retries in the last hour across sessions. boom","id":"67326d0b55c3c0da","kind":"storm","level":"act","session":"b45","t":1764802363.347,"to":"parent","type":"notify"}
 {"detail":"rate_limit retry held: 20 retries in the last hour across sessions. 429","id":"eda258d61ea0b90c","kind":"storm","level":"act","session":"b19","t":1764802466.975,"to":"parent","type":"notify"}
 {"detail":"oom retry held: 20 retries in the last hour across sessions. out of memory","id":"8a72b1b18f39bc5f","kind":"storm","level":"act","session":"b14","t":1764802504.204,"to":"parent","type":"notify"}
@@ -144,7 +144,7 @@
 {"detail":"quota: quota","id":"40ba5b25131e33eb","kind":"fail_closed","level":"act","session":"b47","t":1764805871.5,"to":"parent","type":"notify"}
 {"detail":"rate_limit retry held: 20 retries in the last hour across sessions. 429","id":"4024645971b59f0e","kind":"storm","level":"act","session":"b16","t":1764805926.357,"to":"parent","type":"notify"}
 {"detail":"crash retry held: 20 retries in the last hour across sessions. boom","id":"0c54b69bc842a3fc","kind":"storm","level":"act","session":"b08","t":1764805930.721,"to":"parent","type":"notify"}
-{"detail":"no new turn within 600 s of the recovery action","id":"3ed28c650be64cd2","kind":"no_restart","level":"act","session":"b10","t":1764805964.752,"to":"parent","type":"notify"}
+{"action":"dcd57cbdffee9ae4","detail":"no new turn within 600 s of the recovery action","id":"3ed28c650be64cd2","kind":"no_restart","level":"act","session":"b10","t":1764805964.752,"to":"parent","type":"notify"}
 {"detail":"quota: quota","id":"cca59c02254d780b","kind":"fail_closed","level":"act","session":"b04","t":1764806031.5,"to":"parent","type":"notify"}
 {"detail":"crash retry held: 20 retries in the last hour across sessions. boom","id":"28c469dd9a99dcf5","kind":"storm","level":"act","session":"b01","t":1764806063.032,"to":"parent","type":"notify"}
 {"detail":"awaited command running 2700 s:","id":"f0640f7b16599b7a","kind":"runaway","level":"act","session":"b18","t":1764806130.0,"to":"parent","type":"notify"}

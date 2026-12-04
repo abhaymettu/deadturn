@@ -12,7 +12,7 @@ from typing import Any
 from . import __version__, log
 from .adapters import load as load_adapters
 from .config import Config, ConfigError, load as load_config
-from .core import STATES, Policy, State, dumps, fold, invalid, scrub
+from .core import STATES, Policy, State, dumps, fold, invalid, scrub, shallow
 from .store import StateDir, StateDirError, deliver, try_lock, warn
 
 EXIT_CONFIG, EXIT_STATE = 2, 75
@@ -70,10 +70,14 @@ def cmd_ingest(args: argparse.Namespace) -> int:
         if not line.strip():
             continue
         try:
-            ev = scrub(json.loads(line))
-        except ValueError:
+            ev = json.loads(line)
+        except (ValueError, RecursionError):
             warn(f"line {n}: not JSON; nothing appended")
             return EXIT_CONFIG
+        if not shallow(ev):
+            warn(f"line {n}: nested too deep; nothing appended")
+            return EXIT_CONFIG
+        ev = scrub(ev)
         why = invalid(ev)
         if why is not None:
             warn(f"line {n}: {why}; nothing appended")

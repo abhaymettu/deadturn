@@ -89,7 +89,7 @@ def invalid(ev: Any) -> str | None:
     for k in ("v", "eid", "t", "kind"):
         if k not in ev:
             return f"missing {k}"
-    if ev["v"] != 1:
+    if isinstance(ev["v"], bool) or ev["v"] != 1:
         return "unknown version"
     if not isinstance(ev["kind"], str) or ev["kind"] not in REQUIRED:
         return "unknown kind"
@@ -99,8 +99,8 @@ def invalid(ev: Any) -> str | None:
         return "bad t"
     try:
         dumps(ev).encode("utf-8")
-    except (UnicodeEncodeError, ValueError, TypeError):
-        return "invalid unicode"  # a lone surrogate, at any depth, cannot be logged or hashed
+    except (UnicodeEncodeError, ValueError, TypeError, RecursionError):
+        return "unencodable value"  # a lone surrogate at any depth, or nesting past the stack: never logged
     if ev["kind"] != "tick" and not isinstance(ev.get("session"), str):
         return "missing session"
     for k in REQUIRED[ev["kind"]]:
@@ -282,8 +282,9 @@ class _Ctx:
         self.out.append(act)
         return aid
 
-    def notify(self, s: Session, kind: str, key: str, level: str, detail: str, to: str | None = None) -> str | None:
-        aid = self.emit(s, "notify", kind, f"{kind}|{key}" if key != "" else kind, detail, level=level)
+    def notify(self, s: Session, kind: str, key: str, level: str, detail: str, to: str | None = None,
+               **fields: Any) -> str | None:
+        aid = self.emit(s, "notify", kind, f"{kind}|{key}" if key != "" else kind, detail, level=level, **fields)
         if aid is not None and to is not None:
             self.out[-1]["to"] = to
         return aid
@@ -402,6 +403,14 @@ def _enter_suspect(c: _Ctx, s: Session, reason: str, run: str | None, delay: flo
     return _resend_check(c, s)
 
 
+def _suspect_recover(c: _Ctx, s: Session, reason: str, run: str | None, delay: float) -> None:
+    """Enter SUSPECT; a resend the check emits makes it a recovery (RECOVERING, C32) instead of a stall wait."""
+    ids = _enter_suspect(c, s, reason, run, delay)
+    if ids:
+        c.clear_timer(s, "stall")
+        _recover(c, s, ids, run)
+
+
 def _stall_due(c: _Ctx, s: Session) -> None:
     """DESIGN 7.1: the SUSPECT timer came due (or a wait_until with no resend)."""
     if _alive(s):
@@ -504,7 +513,9 @@ def _fire(c: _Ctx, s: Session, kind: str, key: str) -> None:
     elif kind == "recover":
         key_ids = sorted(s.recovery)
         rec = key_ids[0] if key_ids else key
-        c.notify(s, "no_restart", rec, "act", f"no new turn within {int(c.p.recover_s)} s of the recovery action")
+        about = {"action": key_ids[0]} if key_ids else {}  # delivery holds it back if that action never ran (C46b)
+        c.notify(s, "no_restart", rec, "act", f"no new turn within {int(c.p.recover_s)} s of the recovery action",
+                 **about)
         _escalate(c, s, s.run)
     elif kind == "stall":
         _stall_due(c, s)
@@ -635,13 +646,13 @@ def _lifecycle(c: _Ctx, s: Session, ev: dict[str, Any]) -> None:
             c.set_timer(s, "wait_until", run, float(ev["due"]))
             _resend_recover(c, s)
         else:
-            _enter_suspect(c, s, "idle", run, c.p.idle_s)
+            _suspect_recover(c, s, "idle", run, c.p.idle_s)
     elif kind == "roll":
         if s.state == RUNNING:
             _leave_running(c, s)
         s.probe_unknown = False
         s.run = ev["run"]
-        _enter_suspect(c, s, "roll", ev["run"], c.p.roll_s)
+        _suspect_recover(c, s, "roll", ev["run"], c.p.roll_s)
     elif kind == "run_failed":
         vanished = bool(ev.get("vanished"))
         if vanished and s.state != RUNNING:

@@ -7,7 +7,7 @@ import json
 import os
 from typing import Any, Iterator
 
-from .core import dumps, scrub
+from .core import dumps, scrub, shallow
 
 
 def append(path: str, events: list[dict[str, Any]]) -> None:
@@ -52,10 +52,10 @@ class Reader:
                 self.offset += len(raw)
                 try:
                     ev = json.loads(raw)
-                except (ValueError, UnicodeDecodeError):
+                except (ValueError, UnicodeDecodeError, RecursionError):
                     self.bad += 1
                     continue
-                if not isinstance(ev, dict):
+                if not isinstance(ev, dict) or not shallow(ev):
                     self.bad += 1
                     continue
                 yield ev
