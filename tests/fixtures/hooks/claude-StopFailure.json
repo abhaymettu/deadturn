@@ -1,0 +1,1 @@
+{"session_id":"0b9f6c1e-5d2a-4f3e-9a51-2c7d8e4f1a10","transcript_path":"/tmp/deadturn-fixture/transcript.jsonl","cwd":"/tmp/deadturn-fixture","hook_event_name":"StopFailure","error":"API Error: 429 rate_limit_error","error_details":"Number of request tokens has exceeded your per-minute rate limit"}

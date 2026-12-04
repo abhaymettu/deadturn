@@ -1,0 +1,272 @@
+"""State directory, scan, delivery, shims: C46 to C50e, C47, C48."""
+
+import json
+import os
+import subprocess
+import sys
+import threading
+import time
+
+import pytest
+from helpers import ended, ev, failed, started, tick
+
+from deadturn import log
+from deadturn.cli import main, scan_once, status_lines
+from deadturn.config import Config
+from deadturn.core import State, dumps, fold
+from deadturn.store import StateDir, deliver, try_lock
+
+HOOKS = os.path.join(os.path.dirname(__file__), "fixtures", "hooks")
+VEC = os.path.join(os.path.dirname(__file__), "vectors")
+
+
+def _sd(tmp_path):
+    return StateDir(str(tmp_path / "state"))
+
+
+def _outbox(sd, n):
+    with open(sd.outbox, "w") as f:
+        for i in range(n):
+            f.write(dumps({"id": f"{i:016x}", "type": "notify", "session": "s", "t": 1.0, "to": "parent",
+                           "kind": "stall", "detail": "x", "level": "act"}) + "\n")
+
+
+def test_C46_parallel_deliver_runs_each_action_once(tmp_path):
+    sd = _sd(tmp_path)
+    _outbox(sd, 40)
+    ran = tmp_path / "ran"
+    ran.mkdir()
+    cmd = [sys.executable, "-c", "import json,sys,os; a=json.load(sys.stdin); "
+           f"fd=os.open(os.path.join({str(ran)!r}, a['id'] + '.' + str(os.getpid())), os.O_CREAT|os.O_WRONLY); "
+           "os.close(fd)"]
+    threads = [threading.Thread(target=deliver, args=(sd, cmd)) for _ in range(8)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    names = sorted(p.split(".")[0] for p in os.listdir(ran))
+    assert names == [f"{i:016x}" for i in range(40)]
+    results = [e for e in log.read_all(sd.events)[0] if e["kind"] == "action_result"]
+    assert len(results) == 40 and all(r["ok"] for r in results)
+
+
+def test_C46a_second_scan_exits_while_the_lock_is_held(tmp_path):
+    sd = _sd(tmp_path)
+    fd = try_lock(sd.lock)
+    assert fd is not None
+    polled = []
+
+    class Spy:
+        name = "spy"
+
+        def poll(self, cursor):
+            polled.append(1)
+            return [], None
+    import deadturn.cli as cli
+    real = cli.load_adapters
+    cli.load_adapters = lambda cfg: ([Spy()], [])
+    try:
+        assert scan_once(Config(exec_command=["false"]), sd) == 0
+        assert polled == [] and not os.path.exists(sd.events)
+        os.close(fd)
+        assert scan_once(Config(), sd) == 0
+        assert polled == [1] and os.path.exists(sd.events)
+    finally:
+        cli.load_adapters = real
+
+
+def test_C47_corrupt_or_stale_cache_is_rebuilt(tmp_path):
+    sd = _sd(tmp_path)
+    evs, _ = log.read_all(os.path.join(VEC, "mixed.jsonl"))
+    log.append(sd.events, evs)
+    clean, _ = fold(evs)
+    want = dumps(clean.to_dict())
+    from deadturn.core import Policy
+    p = Policy()
+    st, _, _ = sd.fold_new(p)
+    assert dumps(st.to_dict()) == want
+    raw = open(sd.state).read()
+    for bad in (raw[: len(raw) // 2], "{not json", json.dumps({"offset": 10 ** 9, "tail": "", "bad": 0,
+                                                              "policy": "x", "state": {}})):
+        with open(sd.state, "w") as f:
+            f.write(bad)
+        st, off, _ = sd.load(p)
+        assert off == 0 and st.sessions == {}
+        st, _, _ = sd.fold_new(p)
+        assert dumps(st.to_dict()) == want
+    # stale: a cache from another log of the same length
+    other = _sd(tmp_path / "o")
+    log.append(other.events, evs[:-1] + [dict(evs[-1], eid="different")])
+    other.fold_new(p)
+    with open(sd.state, "w") as f:
+        f.write(open(other.state).read())
+    st, _, _ = sd.fold_new(p)
+    assert dumps(st.to_dict()) == want
+
+
+def test_C48_torn_final_line_is_skipped_and_counted(tmp_path):
+    sd = _sd(tmp_path)
+    evs = [started(0, "r1"), failed(10, "r1"), tick(100)]
+    log.append(sd.events, evs)
+    with open(sd.events, "a") as f:
+        f.write('{"v":1,"eid":"torn","t":200,"ki')
+    r = log.Reader(sd.events)
+    got = list(r)
+    assert len(got) == 3 and r.torn and r.bad == 0
+    from deadturn.core import Policy
+    st, acts, bad = sd.fold_new(Policy())
+    clean_st, clean_acts = fold(evs)
+    assert dumps(st.to_dict()) == dumps(clean_st.to_dict()) and bad == 1
+    # the next append closes the torn line off; it then counts as one bad line and the new event folds
+    log.append(sd.events, [tick(300)])
+    evs2, bad2 = log.read_all(sd.events)
+    assert len(evs2) == 4 and bad2 == 1
+
+
+def test_C49_invalid_config_exits_2_unwritable_state_exits_75(tmp_path, capsys):
+    cfg = tmp_path / "bad.toml"
+    for text in ("[policy]\nmax_retries = -1\n", "[policy]\nnope = 1\n", "this is not toml", "[markers]\nrules = "
+                 "[[\"(\", \"done\"]]\n", "[[session]]\nid = \"a\"\n"):
+        cfg.write_text(text)
+        assert main(["--config", str(cfg), "--state-dir", str(tmp_path / "s"), "scan"]) == 2
+        assert not os.path.exists(tmp_path / "s" / "events.jsonl")
+    ro = tmp_path / "ro"
+    ro.mkdir()
+    os.chmod(ro, 0o500)
+    try:
+        if os.access(ro, os.W_OK):
+            pytest.skip("running as root: permissions are not enforced")
+        assert main(["--config", os.devnull, "--state-dir", str(ro / "state"), "scan"]) == 75
+    finally:
+        os.chmod(ro, 0o700)
+
+
+def _hook(tmp_path, runtime, name, argv=False):
+    raw = open(os.path.join(HOOKS, name)).read()
+    sd = str(tmp_path / "state")
+    args = [sys.executable, "-m", "deadturn", "--config", os.devnull, "--state-dir", sd, "hook", runtime]
+    r = subprocess.run(args + ([raw] if argv else []), input="" if argv else raw, capture_output=True, text=True)
+    evs = log.read_all(os.path.join(sd, "events.jsonl"))[0] if os.path.exists(os.path.join(sd, "events.jsonl")) \
+        else []
+    return r.returncode, evs
+
+
+CLAUDE = {"UserPromptSubmit": "turn_started", "Stop": "turn_ended", "StopFailure": "run_failed",
+          "PostToolUse": "progress", "SubagentStart": "work_started", "SubagentStop": "work_ended",
+          "SessionEnd": "session_closed"}
+CODEX = {"Stop": "turn_ended", "PostModelRequest": "run_failed", "SubagentStart": "work_started",
+         "SubagentStop": "work_ended", "SessionEnd": "session_closed"}
+
+
+def test_C50_hook_shims_append_one_event_per_mapped_payload(tmp_path):
+    for name, kind in CLAUDE.items():
+        code, evs = _hook(tmp_path / name, "claude", f"claude-{name}.json")
+        assert code == 0 and [e["kind"] for e in evs] == [kind], name
+    code, evs = _hook(tmp_path / "stop", "claude", "claude-Stop.json")
+    assert evs[0]["marker"] == "done"
+    code, evs = _hook(tmp_path / "sf", "claude", "claude-StopFailure.json")
+    assert "rate limit" in evs[0]["error"]
+    for name, kind in CODEX.items():
+        code, evs = _hook(tmp_path / ("x" + name), "codex", f"codex-{name}.json")
+        assert code == 0 and [e["kind"] for e in evs] == [kind], name
+    code, evs = _hook(tmp_path / "notify", "codex", "codex-notify.json", argv=True)
+    assert code == 0 and [e["kind"] for e in evs] == ["turn_ended"] and evs[0]["marker"] == "wait_until"
+    for runtime, name in (("claude", "claude-unmapped-PreToolUse.json"),
+                          ("codex", "codex-unmapped-PostModelRequest-ok.json")):
+        code, evs = _hook(tmp_path / ("u" + name), runtime, name)
+        assert code == 0 and evs == []
+    for junk in ("", "not json", "[]", '{"hook_event_name": "Stop"}'):
+        sd = tmp_path / "junk"
+        r = subprocess.run([sys.executable, "-m", "deadturn", "--config", os.devnull, "--state-dir", str(sd), "hook",
+                            "claude"], input=junk, capture_output=True, text=True)
+        assert r.returncode == 0 and not (sd / "events.jsonl").exists()
+    # a broken config or state dir never fails the agent's turn either
+    r = subprocess.run([sys.executable, "-m", "deadturn", "--config", str(tmp_path / "missing.toml"), "--state-dir",
+                        str(tmp_path / "m"), "hook", "claude"], input=open(os.path.join(HOOKS, "claude-Stop.json")).read(),
+                       capture_output=True, text=True)
+    assert r.returncode == 0
+
+
+def test_C50_claude_turns_pair_prompt_and_stop(tmp_path):
+    sd = tmp_path / "state"
+    for name in ("UserPromptSubmit", "PostToolUse", "Stop", "UserPromptSubmit", "Stop"):
+        subprocess.run([sys.executable, "-m", "deadturn", "--config", os.devnull, "--state-dir", str(sd), "hook",
+                        "claude"], input=open(os.path.join(HOOKS, f"claude-{name}.json")).read(), check=True,
+                       text=True)
+    evs = log.read_all(str(sd / "events.jsonl"))[0]
+    assert [(e["kind"], e.get("run")) for e in evs] == [("turn_started", "1"), ("progress", None),
+                                                        ("turn_ended", "1"), ("turn_started", "2"),
+                                                        ("turn_ended", "2")]
+    assert len({e["eid"] for e in evs}) == 5
+
+
+def test_C50a_ingest_appends_valid_rejects_a_bad_batch(tmp_path):
+    sd = tmp_path / "state"
+    good = "".join(json.dumps(e) + "\n" for e in (started(0, "r1"), ended(5, "r1")))
+    args = [sys.executable, "-m", "deadturn", "--config", os.devnull, "--state-dir", str(sd), "ingest"]
+    assert subprocess.run(args, input=good, text=True).returncode == 0
+    assert len(log.read_all(str(sd / "events.jsonl"))[0]) == 2
+    for missing in ("v", "eid", "t", "kind"):
+        e = started(9, "r2")
+        del e[missing]
+        bad = good + json.dumps(e) + "\n"
+        r = subprocess.run(args, input=bad, text=True, capture_output=True)
+        assert r.returncode == 2
+        assert len(log.read_all(str(sd / "events.jsonl"))[0]) == 2
+
+
+def test_C50b_status_one_line_per_session(tmp_path, capsys):
+    path = os.path.join(VEC, "wave.jsonl")
+    assert main(["--config", os.devnull, "--state-dir", str(tmp_path / "s"), "status", "--log", path]) == 0
+    lines = capsys.readouterr().out.splitlines()
+    assert len(lines) == 6
+    st, _ = fold(log.read_all(path)[0])
+    assert lines == status_lines(st)
+    for line, sid in zip(lines, sorted(st.sessions)):
+        s = st.sessions[sid]
+        assert line.startswith(sid + "  " + s.state) and f"breaker={s.breaker.state}" in line
+        assert f"W={len(s.work)}" in line and "next=" in line
+
+
+def test_C50d_exec_past_timeout_is_killed_and_recorded_failed(tmp_path):
+    sd = _sd(tmp_path)
+    _outbox(sd, 1)
+    t0 = time.monotonic()
+    deliver(sd, ["sh", "-c", "sleep 30 & sleep 30"], timeout=1.0)
+    assert time.monotonic() - t0 < 10
+    res = [e for e in log.read_all(sd.events)[0] if e["kind"] == "action_result"]
+    assert len(res) == 1 and res[0]["ok"] is False and "timed out" in res[0]["note"]
+    from deadturn.store import EXEC_TIMEOUT_S
+    assert EXEC_TIMEOUT_S == 30.0
+
+
+def test_C50e_detail_is_cut_to_400(tmp_path):
+    from deadturn.core import cut
+    assert cut("x" * 400) == "x" * 400
+    assert cut("x" * 401) == "x" * 397 + "..."
+    st, acts = fold([started(0, "r1"), failed(1, "r1", "401 unauthorized " + "y" * 2000)])
+    assert len(acts[0]["detail"]) <= 400
+
+
+def test_scan_end_to_end_retry_reaches_exec_and_result_folds_back(tmp_path):
+    sd = _sd(tmp_path)
+    src = tmp_path / "agent-events.jsonl"
+    t = time.time()
+    with open(src, "w") as f:
+        for e in (started(t - 100, "r1", s="demo"), failed(t - 90, "r1", "out of memory", s="demo")):
+            f.write(json.dumps(e) + "\n")
+    got = tmp_path / "got.jsonl"
+    cfg = Config(jsonl=[str(src)], exec_command=["sh", "-c", f"cat >> {got}"],
+                 templates={"retry": "Your process stopped under you ({cls}); continue from PROGRESS.md."})
+    out = []
+
+    class W:
+        def write(self, s):
+            out.append(s)
+    assert scan_once(cfg, sd, W()) == 0
+    acts = [json.loads(l) for l in open(got)]
+    assert [a["type"] for a in acts] == ["retry"] and "(oom)" in acts[0]["message"]
+    st, _, _ = sd.fold_new(cfg.policy)
+    assert st.sessions["demo"].state == "RECOVERING"
+    assert scan_once(cfg, sd, W()) == 0  # idempotent: nothing new to deliver
+    assert len(open(got).readlines()) == 1

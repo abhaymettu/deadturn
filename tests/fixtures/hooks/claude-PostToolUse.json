@@ -1,0 +1,1 @@
+{"session_id":"0b9f6c1e-5d2a-4f3e-9a51-2c7d8e4f1a10","transcript_path":"/tmp/deadturn-fixture/transcript.jsonl","cwd":"/tmp/deadturn-fixture","permission_mode":"default","hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"pytest -q"},"tool_response":{"stdout":"3 passed"},"tool_use_id":"toolu_01AbCdEf","duration_ms":812}
