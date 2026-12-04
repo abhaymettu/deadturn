@@ -13,7 +13,7 @@ C2 is also decided across machines: CI replays the committed vectors on Linux an
 | C5 | `test_machine.py::test_C5_now_never_goes_backwards` | M23 |
 | C5a | `test_io.py::test_C5a_a_cut_character_never_drops_or_blocks_an_event`<br>`test_io.py::test_C5a_deeply_nested_json_is_a_bad_line_not_a_crash`<br>`test_machine.py::test_C5a_nonfinite_t_or_due_is_invalid_and_never_stalls_timers`<br>`test_machine.py::test_C5a_times_beyond_float_range_and_bad_unicode_are_invalid`<br>`test_machine.py::test_C5a_no_field_value_crashes_the_fold_and_a_bad_line_is_skipped` | M42, M84, M67, M68, M74, M75, M76 |
 | C6 | `test_machine.py::test_C6_every_state_event_pair_against_both_tables` | - |
-| C6a | `test_machine.py::test_C6a_timer_order_is_due_session_kind_key`<br>`test_machine.py::test_C6a_a_timer_fires_at_its_due_whatever_the_tick_cadence` | M28, M36, M40, M73 |
+| C6a | `test_machine.py::test_C6a_timer_order_is_due_session_kind_key`<br>`test_machine.py::test_C6a_a_timer_fires_at_its_due_whatever_the_tick_cadence` | M28, M36, M40, M88, M73 |
 | C6b | `test_machine.py::test_C6b_ids_follow_the_key_table_and_never_collide`<br>`test_machine.py::test_C6b_ids_never_collide_across_sessions_whose_names_contain_the_separator` | M55 |
 | C7 | `test_machine.py::test_C7_seeded_fuzz_never_leaves_the_declared_states` | - |
 | C8 | `test_purity.py::test_C8_core_names_no_harness` | - |
@@ -40,7 +40,7 @@ C2 is also decided across machines: CI replays the committed vectors on Linux an
 | C28 | `test_breaker.py::test_C28_no_restart_after_recover_s` | - |
 | C29 | `test_vectors.py::test_C29_wave_old_policy_leaves_five_default_leaves_none` | - |
 | C30 | `test_liveness.py::test_C30_queued_never_started_is_a_stuck_death_fast_backoff`<br>`test_liveness.py::test_C30_stuck_waits_while_work_is_awaited_then_rearms`<br>`test_liveness.py::test_C30_the_stuck_delay_restarts_when_work_empties_before_it_fires` | M41, M57 |
-| C30c | `test_liveness.py::test_C30c_queued_run_withdrawn_before_start_is_never_stuck`<br>`test_liveness.py::test_C30c_a_failed_queued_run_is_one_death_not_two`<br>`test_liveness.py::test_C30c_a_withdrawn_queued_run_never_ends_the_live_turn` | M35, M44, M63 |
+| C30c | `test_liveness.py::test_C30c_queued_run_withdrawn_before_start_is_never_stuck`<br>`test_liveness.py::test_C30c_a_failed_queued_run_is_one_death_not_two`<br>`test_liveness.py::test_C30c_a_withdrawn_queued_run_never_ends_the_live_turn`<br>`test_liveness.py::test_C30c_a_withdrawal_beyond_the_queue_slot_never_ends_the_live_turn` | M35, M44, M89, M63 |
 | C30b | `test_liveness.py::test_C30b_stuck_timer_clears_queued_one_death_one_retry` | M30 |
 | C30a | `test_liveness.py::test_C30a_turn_end_without_start_leaves_new_and_is_never_healthy` | - |
 | C31 | `test_liveness.py::test_C31_turn_refused_changes_neither_lifecycle_nor_breaker` | M15 |

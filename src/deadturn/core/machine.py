@@ -575,6 +575,7 @@ def _fire_due(c: _Ctx, floor: float | None) -> None:
         kind = TIMER_KINDS[rank]
         c.clear_timer(s, kind, key)
         c.at = due if floor is None else max(due, floor)  # at its due, never before the previous event
+        floor = c.at  # a timer this one arms in the past fires at this time, whatever the tick cadence
         try:
             _fire(c, s, kind, key)
             _sync_orphans(c, s)
@@ -619,6 +620,8 @@ def _lifecycle(c: _Ctx, s: Session, ev: dict[str, Any]) -> None:
             return
         if s.state == ESCALATED and run == s.escalated_run:
             return
+        if s.state == RUNNING and s.started_run is not None and run != s.started_run:
+            return  # C30c: not the live turn's end (a run withdrawn behind it, past the queue slot, or a stale end)
         healthy = s.started_run == run and s.turn_start is not None and now - s.turn_start >= c.p.healthy_s
         if s.state == RUNNING:
             _leave_running(c, s)

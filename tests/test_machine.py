@@ -288,6 +288,12 @@ def test_C6a_a_timer_fires_at_its_due_whatever_the_tick_cadence():
     assert [dumps(a) for a in sparse] == [dumps(a) for a in dense]
     retry, gone = sparse
     assert 10 < retry["t"] < 100 and gone["kind"] == "no_restart" and gone["t"] == retry["t"] + 600
+    # an orphan armed by a timer that escalates fires at that timer's time, whatever the cadence
+    for tail in ([ended(2, "r1", "none")], [failed(2, "r1", "529 overloaded")]):
+        base = [started(0, "r1"), ev("proc_seen", 1, pid=7, start="100", cmd="sleep 999", pstate="idle")] + tail
+        _, sparse = fold(base + [tick(9000)])
+        _, dense = fold(base + ticks(3, 9000, 1.0))
+        assert [dumps(a) for a in sparse] == [dumps(a) for a in dense]
     # a timer set already past fires at the previous event's time, never before it
     _, acts = fold([started(0, "r1"), tick(50), ended(60, "r1", "wait_until", due=20.0), tick(70)])
     assert [(a["type"], a["t"]) for a in acts] == [("continue", 60.0)]

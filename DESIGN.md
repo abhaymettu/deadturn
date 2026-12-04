@@ -362,7 +362,7 @@ Breaker, storm guard, backoff
 Stuck and refused
 
 - **C30** A `run_queued` with no `turn_started` for `stuck_s`, while `W` is empty, is a death of class `stuck`, retryable, fast backoff. A message queued while a turn runs is judged stuck only `stuck_s` after that turn ends, and one queued while work is awaited only `stuck_s` after `W` empties, even when its first deadline was already armed.
-- **C30c** A `turn_ended` for the queued run that never started is a withdrawal: it clears `queued`, moves `QUEUED` to `WAITING`, and leaves a running turn or a pending retry untouched; a `run_failed` for the queued run clears `queued` too, so it is one death; a `turn_ended` for another run leaves the queued message under C30.
+- **C30c** A `turn_ended` for the queued run that never started is a withdrawal: it clears `queued`, moves `QUEUED` to `WAITING`, and leaves a running turn or a pending retry untouched; while a turn runs, a `turn_ended` for any run other than the running one (a message withdrawn behind it past the one `queued` slot, or a stale end) leaves that turn untouched; a `run_failed` for the queued run clears `queued` too, so it is one death; a `turn_ended` for another run leaves the queued message under C30.
 - **C30b** When the stuck timer fires it clears `queued`: across 100 later ticks the session yields exactly one `stuck` death and at most one retry for it.
 - **C30a** A `turn_ended` with no prior `turn_started` for that run moves the session out of `NEW` per the table and never counts as a healthy run.
 - **C31** `turn_refused` never changes lifecycle state or breaker state.

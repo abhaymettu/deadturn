@@ -378,7 +378,7 @@ def test_C30c_a_withdrawn_queued_run_never_ends_the_live_turn():
     # on its human, with no retry and no stuck death
     r = Run()
     r(started(0, "r1"), failed(5, "r1"), ev("run_queued", 6, run="q2"), ended(7, "q2", "wait"), ticks(8, 1000, 5))
-    assert r.s().state == "WAITING" and not r.of("retry")
+    assert r.s().state == "WAITING" and r.s().queued is None and (r.s().run, r.s().last_end) == ("r1", 5.0) and not r.of("retry")
 
 
 def test_C32_a_resend_is_a_recovery_and_its_failed_delivery_goes_to_a_human():
@@ -401,3 +401,13 @@ def test_C32_a_resend_on_entering_suspect_is_a_recovery_too():
         assert r.s().state == "ESCALATED" and len(r.of("notify", "retry_undelivered")) == 1
         r(tick(5000))
         assert r.of("continue") == []  # the stall timer left behind never fires a continue
+
+
+def test_C30c_a_withdrawal_beyond_the_queue_slot_never_ends_the_live_turn():
+    # two messages queued behind a live turn; the first is withdrawn (or refused) while the second holds the slot
+    for gone in (lambda: [ended(30, "q2", "wait")],
+                 lambda: [ev("turn_refused", 30, ref="q2"), ended(30, "q2", "wait")]):
+        r = Run()
+        r(started(0, "r1"), ev("run_queued", 10, run="q2"), ev("run_queued", 20, run="q3"), *gone(),
+          *ticks(31, 900, 15.0))
+        assert r.s().state == "RUNNING" and r.acts == []

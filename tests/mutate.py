@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Hand mutants M1 to M87 (DESIGN 13). Each breaks one claimed property; the claim tests named must fail on it.
+"""Hand mutants M1 to M89 (DESIGN 13). Each breaks one claimed property; the claim tests named must fail on it.
 
 usage: python3 tests/mutate.py [--workers N] [--only M7]
 The unmutated suite must pass first. Each mutant runs in its own copy of src/ and tests/, and is killed when its
@@ -170,6 +170,11 @@ MUTANTS = [
      [(S, "        elif isinstance(about, str) and _claim_note(sd, about) == NOT_RUN:", "        elif False:")], k("C46b")),
     ("M87", "a boolean version accepted", [(M, '    if isinstance(ev["v"], bool) or ev["v"] != 1:', '    if ev["v"] != 1:')],
      k("C50a")),
+    ("M88", "a timer armed while firing fires at the previous event", [(M, "        floor = c.at  # a timer this", "        pass  # a timer this")],
+     k("C6a")),
+    ("M89", "another run's end ends the live turn",
+     [(M, "        if s.state == RUNNING and s.started_run is not None and run != s.started_run:\n            return  # C30c",
+       "        if False:\n            return  # C30c")], k("C30c")),
     ("M81", "status under the lock drops a cache from another policy",
      [(CLI, "sd.load(cfg.policy, any_policy=True)", "sd.load(cfg.policy)")], k("C50b")),
     ("M50", "unreadable pidfile means vanished",
