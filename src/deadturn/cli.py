@@ -43,7 +43,7 @@ def scan_once(cfg: Config, sd: StateDir, out: Any = sys.stdout, clock: Any = tim
         _, acts, bad = sd.fold_new(cfg.policy)
         for a in acts:
             out.write(dumps(a) + "\n")
-        deliver(sd, cfg.exec_command, cfg.templates, clock=clock)
+        deliver(sd, cfg.exec_command, cfg.templates, clock=clock, max_age=cfg.exec_max_age_s)
         sd.fold_new(cfg.policy)  # fold the action results now, so status is current
         return 0
     finally:
@@ -140,7 +140,14 @@ def cmd_status(args: argparse.Namespace) -> int:
         evs, _ = log.read_all(args.log)
         st, _ = fold(evs, cfg.policy)
     else:
-        st, _, _ = sd.fold_new(cfg.policy)
+        fd = try_lock(sd.lock)
+        if fd is None:  # a scan is writing: show the cache it last saved, write nothing (C50b)
+            st, _, _ = sd.load(cfg.policy)
+        else:
+            try:
+                st, _, _ = sd.fold_new(cfg.policy)
+            finally:
+                os.close(fd)
     for line in status_lines(st):
         print(line)
     return 0

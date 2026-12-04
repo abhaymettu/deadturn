@@ -129,6 +129,14 @@ def _inside(path: str, root: str) -> bool:
     return path == root or path.startswith(root + "/")
 
 
+def _ancestors(procs: dict[int, Proc], pid: int) -> set[int]:
+    out: set[int] = set()
+    while pid in procs and pid not in out:
+        out.add(pid)
+        pid = procs[pid].ppid
+    return out
+
+
 def _tree(procs: dict[int, Proc], top: int) -> set[int]:
     kids: dict[int, list[int]] = {}
     for p in procs.values():
@@ -172,13 +180,15 @@ class ProcAdapter:
         self.clock = clock
 
     # ---- sources ----
-    def _agent(self, s: dict[str, Any], procs: dict[int, Proc]) -> Proc | None:
+    def _agent(self, s: dict[str, Any], procs: dict[int, Proc], pa: dict[str, Any] | None = None) -> Proc | None:
         if "pidfile" in s:
             try:
                 with open(os.path.expanduser(s["pidfile"]), encoding="utf-8") as f:
                     pid = int(f.read().split()[0])
             except (OSError, ValueError, IndexError):
-                return None
+                # unreadable or mid-rewrite: keep the pid seen last poll while it lives with the same start (C51)
+                last = procs.get(pa["pid"]) if pa else None
+                return last if last is not None and last.start == pa["start"] else None
             return procs.get(pid)
         rx = re.compile(s["cmdline"])
         hits = sorted(p.pid for p in procs.values() if rx.search(p.cmd) and p.pid != os.getpid())
@@ -221,8 +231,8 @@ class ProcAdapter:
                 events.append(dict(base, kind="probe_failed", probe="work", eid=f"probe|work|{now!r}"))
                 events.append(dict(base, kind="probe_failed", probe="proc", eid=f"probe|proc|{now!r}"))
                 continue
-            agent = self._agent(s, procs)
             pa = prev.get("agent")
+            agent = self._agent(s, procs, pa)
             nxt: dict[str, Any] = {"t": now, "procs": {}}
             if pa and (agent is None or (agent.pid, agent.start) != (pa["pid"], pa["start"])):
                 ev = dict(base, kind="run_failed", vanished=True, error="process vanished",
@@ -243,9 +253,12 @@ class ProcAdapter:
                         self.cpu_min_s:
                     events.append(dict(base, kind="progress", source="cpu",
                                        eid=f"cpu|{agent.pid}|{agent.start}|{round(cpu, 2)!r}"))
-            # workdir processes, minus the agent's own tree
+            # workdir processes, minus the agent's tree, its launchers and this watcher with its own ancestors (C53)
+            mine = _ancestors(procs, os.getpid())
+            if agent is not None:
+                mine |= _ancestors(procs, agent.pid)
             try:
-                others = sorted(p for p in procs if p not in tree)
+                others = sorted(p for p in procs if p not in tree and p not in mine)
                 if all_cwds is None:
                     all_cwds = self.host.cwds(sorted(procs))  # one read per pass, shared by every session
                 cwds = {p: all_cwds[p] for p in others if p in all_cwds}

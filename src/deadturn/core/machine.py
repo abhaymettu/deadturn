@@ -99,8 +99,13 @@ def invalid(ev: Any) -> str | None:
     if ev["kind"] == "turn_ended":
         if ev["marker"] not in MARKERS:
             return "bad marker"
-        if ev["marker"] == "wait_until" and not isinstance(ev.get("due"), (int, float)):
+        if ev["marker"] == "wait_until" and "due" not in ev:
             return "wait_until without due"
+    if "due" in ev:
+        due = ev["due"]
+        if isinstance(due, bool) or not isinstance(due, (int, float)) or due != due or due in (float("inf"),
+                                                                                              float("-inf")):
+            return "bad due"  # C5a: a NaN due would stall every timer
     if ev["kind"] == "run_failed" and "run" not in ev and not ev.get("vanished"):
         return "missing run"
     return None
@@ -383,6 +388,7 @@ def _stall_due(c: _Ctx, s: Session) -> None:
 
 def _death(c: _Ctx, s: Session, run: str, cls: str, retryable: bool, error: str) -> None:
     """DESIGN 6: a death in any state but CLOSED and ESCALATED."""
+    s.started_run, s.turn_start = None, None  # a late turn_ended for the dead run is never healthy (C17)
     if not retryable:
         c.notify(s, "fail_closed", run, "act", f"{cls}: {error[:300]}")
         _escalate(c, s, run)
@@ -562,8 +568,8 @@ def _lifecycle(c: _Ctx, s: Session, ev: dict[str, Any]) -> None:
         s.recovery = []
         s.escalated_run = None
         s.probe_unknown = False
-        for k in ("backoff", "stuck", "recover", "stall", "wait_until", "hung"):
-            c.clear_timer(s, k)
+        for k in ("backoff", "stuck", "recover", "stall", "wait_until", "hung", "orphan"):
+            c.clear_timer(s, k)  # orphan: re-armed from this turn end by _sync_orphans (C43)
         marker = ev["marker"]
         if marker == "done":
             _set_state(c, s, ENDED)
@@ -588,6 +594,8 @@ def _lifecycle(c: _Ctx, s: Session, ev: dict[str, Any]) -> None:
         if vanished and s.state != RUNNING:
             return
         run = ev.get("run") or s.run or ""
+        if s.queued is not None and s.queued[0] == run:
+            s.queued = None  # C30c: the queued run failed; one death, not a second stuck one
         error = str(ev.get("error") or ("process vanished" if vanished else ""))
         cls, retryable = classify(error, ev.get("exit"), ev.get("signal"), ev.get("oom"), c.p)
         if s.state == ESCALATED:
@@ -614,7 +622,10 @@ def _orthogonal(c: _Ctx, s: Session, ev: dict[str, Any]) -> None:
     kind, now = ev["kind"], c.now
     if kind == "turn_refused":
         ref = str(ev["ref"])
-        if ref not in s.refused:
+        if action_id(s.id, "resend", ref) in c.st._emitted.get(s.id, ()):
+            # refused again after its one resend (C32): a human decides, never a second resend
+            c.notify(s, "refused_expired", ref, "act", f"message {ref} refused again after its resend; not resent")
+        elif ref not in s.refused:
             s.refused[ref] = now
             c.set_timer(s, "refused_ttl", ref, now + c.p.refused_ttl_s)
     elif kind == "work_started":

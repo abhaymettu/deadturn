@@ -27,6 +27,7 @@ class Config:
     markers: tuple[tuple[str, str], ...] = DEFAULT_RULES
     require_marker: bool = False
     exec_command: list[str] | None = None
+    exec_max_age_s: float = 600.0
     templates: dict[str, str] = field(default_factory=dict)
     jsonl: list[str] = field(default_factory=list)
     sessions: list[dict[str, Any]] = field(default_factory=list)
@@ -71,6 +72,11 @@ def parse(d: dict[str, Any]) -> Config:
                 raise ConfigError(f"[classifier] {k}: entries are [class, regex]")
             _regex(r[1], f"[classifier] {k}")
         pol[k] = rules
+    for k in ("transient", "fail_closed", "retryable"):
+        if k in pol and k not in clf and isinstance(pol[k], list):
+            for r in pol[k]:
+                if isinstance(r, list) and len(r) == 2:
+                    _regex(r[1], f"[policy] {k}")
     try:
         cfg.policy = Policy.from_dict(pol)
     except ValueError as e:
@@ -96,7 +102,7 @@ def parse(d: dict[str, Any]) -> Config:
         cfg.require_marker = mk["require_marker"]
     ex = _table(d, "exec")
     for k in ex:
-        if k not in ("command", "retry_text", "continue_text", "resend_text", "notify_text"):
+        if k not in ("command", "max_age_s", "retry_text", "continue_text", "resend_text", "notify_text"):
             raise ConfigError(f"unknown [exec] key {k!r}")
     if "command" in ex:
         cmd = ex["command"]
@@ -105,6 +111,11 @@ def parse(d: dict[str, Any]) -> Config:
         if not (isinstance(cmd, list) and cmd and all(isinstance(x, str) for x in cmd)):
             raise ConfigError("[exec] command must be a non-empty string or list of strings")
         cfg.exec_command = cmd
+    if "max_age_s" in ex:
+        v = ex["max_age_s"]
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not v > 0:
+            raise ConfigError("[exec] max_age_s must be a positive number")
+        cfg.exec_max_age_s = float(v)
     for k in ("retry", "continue", "resend", "notify"):
         if f"{k}_text" in ex:
             if not isinstance(ex[f"{k}_text"], str):

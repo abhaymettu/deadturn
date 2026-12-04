@@ -11,8 +11,9 @@ C2 is also decided across machines: CI replays the committed vectors on Linux an
 | C3 | `test_machine.py::test_C3_chunked_fold_with_reload_equals_one_pass` | - |
 | C4 | `test_machine.py::test_C4_duplicate_eid_is_a_no_op` | M25 |
 | C5 | `test_machine.py::test_C5_now_never_goes_backwards` | M23 |
+| C5a | `test_machine.py::test_C5a_nonfinite_t_or_due_is_invalid_and_never_stalls_timers` | M42 |
 | C6 | `test_machine.py::test_C6_every_state_event_pair_against_both_tables` | - |
-| C6a | `test_machine.py::test_C6a_timer_order_is_due_session_kind_key` | M28 |
+| C6a | `test_machine.py::test_C6a_timer_order_is_due_session_kind_key` | M28, M36, M40 |
 | C6b | `test_machine.py::test_C6b_ids_follow_the_key_table_and_never_collide` | - |
 | C7 | `test_machine.py::test_C7_seeded_fuzz_never_leaves_the_declared_states` | - |
 | C8 | `test_purity.py::test_C8_core_names_no_harness` | - |
@@ -24,7 +25,7 @@ C2 is also decided across machines: CI replays the committed vectors on Linux an
 | C14 | `test_classify.py::test_C14_exit_codes_and_signals_without_text` | - |
 | C15 | `test_breaker.py::test_C15_fail_closed_death_notifies_once_no_retry_no_attempt` | - |
 | C16 | `test_breaker.py::test_C16_two_deaths_retry_third_opens_breaker` | M6 |
-| C17 | `test_breaker.py::test_C17_healthy_turn_clears_attempts_one_second_short_does_not` | M7 |
+| C17 | `test_breaker.py::test_C17_healthy_turn_clears_attempts_one_second_short_does_not`<br>`test_liveness.py::test_C17_a_late_end_of_a_run_that_died_is_not_healthy` | M7, M43 |
 | C18 | `test_breaker.py::test_C18_attempts_older_than_window_do_not_count` | M8 |
 | C19 | `test_breaker.py::test_C19_one_probe_after_cooldown_half_open_at_emission_second_death_reopens` | M9, M29 |
 | C19a | `test_breaker.py::test_C19a_retry_dropped_before_emission_spends_nothing` | M11, M29 |
@@ -38,12 +39,12 @@ C2 is also decided across machines: CI replays the committed vectors on Linux an
 | C27 | `test_breaker.py::test_C27_undelivered_recovery_escalates_late_failure_of_old_id_does_not` | - |
 | C28 | `test_breaker.py::test_C28_no_restart_after_recover_s` | - |
 | C29 | `test_vectors.py::test_C29_wave_old_policy_leaves_five_default_leaves_none` | - |
-| C30 | `test_liveness.py::test_C30_queued_never_started_is_a_stuck_death_fast_backoff` | - |
-| C30c | `test_liveness.py::test_C30c_queued_run_withdrawn_before_start_is_never_stuck` | M35 |
+| C30 | `test_liveness.py::test_C30_queued_never_started_is_a_stuck_death_fast_backoff`<br>`test_liveness.py::test_C30_stuck_waits_while_work_is_awaited_then_rearms` | M41 |
+| C30c | `test_liveness.py::test_C30c_queued_run_withdrawn_before_start_is_never_stuck`<br>`test_liveness.py::test_C30c_a_failed_queued_run_is_one_death_not_two` | M35, M44 |
 | C30b | `test_liveness.py::test_C30b_stuck_timer_clears_queued_one_death_one_retry` | M30 |
 | C30a | `test_liveness.py::test_C30a_turn_end_without_start_leaves_new_and_is_never_healthy` | - |
 | C31 | `test_liveness.py::test_C31_turn_refused_changes_neither_lifecycle_nor_breaker` | M15 |
-| C32 | `test_liveness.py::test_C32_refused_resent_once_at_the_right_moment` | M27, M31 |
+| C32 | `test_liveness.py::test_C32_refused_resent_once_at_the_right_moment`<br>`test_liveness.py::test_C32_a_ref_refused_again_after_its_resend_goes_to_a_human` | M27, M31, M46 |
 | C33 | `test_liveness.py::test_C33_refused_ref_expires_with_one_notify` | - |
 | C34 | `test_liveness.py::test_C34_suspect_with_work_waits_then_rearms_after_work_ends` | M17 |
 | C34a | `test_liveness.py::test_C34a_wait_until_with_ref_resends_not_continues` | M32 |
@@ -51,27 +52,29 @@ C2 is also decided across machines: CI replays the committed vectors on Linux an
 | C35 | `test_liveness.py::test_C35_unknown_liveness_never_continues` | M18 |
 | C36 | `test_liveness.py::test_C36_second_stall_within_auto_reset_notifies` | M19 |
 | C37 | `test_liveness.py::test_C37_fourth_eligible_stall_in_an_hour_notifies` | - |
-| C38 | `test_liveness.py::test_C38_require_marker_default_false` | M20 |
+| C38 | `test_liveness.py::test_C38_require_marker_default_false`<br>`test_liveness.py::test_C38_runtime_default_is_the_config_default` | M20, M39 |
 | C39 | `test_vectors.py::test_C39_roll_vector_seven_stalls_not_one_hundred_five` | M16 |
 | C40 | `test_liveness.py::test_C40_wait_until_continues_at_due_not_before` | - |
 | C41 | `test_liveness.py::test_C41_progress_keeps_a_long_turn_alive_silence_notifies_once` | - |
 | C42 | `test_liveness.py::test_C42_runaway_once_per_work_id` | M21 |
-| C43 | `test_liveness.py::test_C43_orphans_by_state_level_and_recycled_pid` | - |
+| C43 | `test_liveness.py::test_C43_orphans_by_state_level_and_recycled_pid`<br>`test_liveness.py::test_C43_grace_counts_from_the_last_turn_end` | M37, M45 |
 | C44 | `test_liveness.py::test_C44_processes_are_not_liveness_and_stalls_name_them` | M22 |
 | C45 | `test_liveness.py::test_C45_parent_gone_routes_every_notify_to_fallback` | - |
 | C46 | `test_io.py::test_C46_parallel_deliver_runs_each_action_once` | M24 |
 | C46a | `test_io.py::test_C46a_second_scan_exits_while_the_lock_is_held` | - |
-| C47 | `test_io.py::test_C47_corrupt_or_stale_cache_is_rebuilt` | - |
+| C46b | `test_io.py::test_C46b_old_actions_are_never_delivered` | M47, M53 |
+| C46c | `test_io.py::test_C46c_outbox_is_written_before_the_cache_and_a_torn_line_is_closed` | M48, M54 |
+| C47 | `test_io.py::test_C47_corrupt_or_stale_cache_is_rebuilt` | M38 |
 | C48 | `test_io.py::test_C48_torn_final_line_is_skipped_and_counted` | - |
-| C49 | `test_io.py::test_C49_invalid_config_exits_2_unwritable_state_exits_75` | - |
+| C49 | `test_io.py::test_C49_invalid_config_exits_2_unwritable_state_exits_75` | M52 |
 | C50 | `test_io.py::test_C50_hook_shims_append_one_event_per_mapped_payload`<br>`test_io.py::test_C50_claude_turns_pair_prompt_and_stop` | - |
 | C50a | `test_io.py::test_C50a_ingest_appends_valid_rejects_a_bad_batch` | - |
-| C50b | `test_io.py::test_C50b_status_one_line_per_session` | - |
+| C50b | `test_io.py::test_C50b_status_one_line_per_session`<br>`test_io.py::test_C50b_status_never_writes_while_a_scan_holds_the_lock` | M49 |
 | C50c | `test_vectors.py::test_C50c_replay_diff_prints_only_differences` | - |
 | C50d | `test_io.py::test_C50d_exec_past_timeout_is_killed_and_recorded_failed` | - |
 | C50e | `test_io.py::test_C50e_detail_is_cut_to_400` | - |
-| C51 | `test_proc.py::test_C51_vanished_agent_without_oom_evidence`<br>`test_proc.py::test_C51_oom_from_memory_events`<br>`test_proc.py::test_C51_oom_from_the_systemd_oomd_journal`<br>`test_proc.py::test_C51_core_applies_vanished_only_in_running_under_the_inflight_run` | - |
+| C51 | `test_proc.py::test_C51_vanished_agent_without_oom_evidence`<br>`test_proc.py::test_C51_oom_from_memory_events`<br>`test_proc.py::test_C51_oom_from_the_systemd_oomd_journal`<br>`test_proc.py::test_C51_core_applies_vanished_only_in_running_under_the_inflight_run`<br>`test_proc.py::test_C51_unreadable_pidfile_is_not_a_vanished_agent` | M50 |
 | C52 | `test_proc.py::test_C52_cpu_progress_from_a_busy_child_not_a_sleeping_one` | - |
-| C53 | `test_proc.py::test_C53_workdir_processes_minus_the_agent_tree` | - |
+| C53 | `test_proc.py::test_C53_workdir_processes_minus_the_agent_tree`<br>`test_proc.py::test_C53_the_agent_launcher_and_the_watcher_are_not_orphans` | M51 |
 | C54 | `deadturn-t3` repository, `test_C54_*` | - |
 | C55 | `deadturn-t3` repository, `test_C55_*` | - |

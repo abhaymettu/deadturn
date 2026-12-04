@@ -268,7 +268,7 @@ Lives outside the core distribution, registered through the `deadturn.adapters` 
 
 ## 9. Configuration, CLI, state directory
 
-`deadturn.toml` (or `--config`): `[policy]` (every threshold above, with the defaults given), `[classifier]` (optional rule-table override), `[markers]`, `[[session]]` entries for `proc`, `[exec]` (`command`, templates for retry and continue text), `seed`. Invalid config: exit 2, nothing runs (fail-closed).
+`deadturn.toml` (or `--config`): `[policy]` (every threshold above, with the defaults given), `[classifier]` (optional rule-table override), `[markers]`, `[[session]]` entries for `proc`, `[exec]` (`command`, `max_age_s`, templates for retry and continue text), `seed`. Invalid config: exit 2, nothing runs (fail-closed).
 
 | Command | Does |
 |---|---|
@@ -323,6 +323,7 @@ Core purity and replay
 - **C3** Folding a log in one pass and folding it in N chunks with `state.json` saved and reloaded between chunks yields identical state and actions.
 - **C4** A duplicate `eid` for the same session is a no-op: no state change, no action.
 - **C5** `now` never goes backwards: an event with `t` below the current `now` is folded with `now` unchanged.
+- **C5a** An event whose `t` or `due` is not a finite number is invalid and never folded, so no timer of any session is stalled by it.
 - **C6** Every (lifecycle state, event kind) pair not in the section 5 lifecycle table leaves the lifecycle state unchanged, and only the handler named in the orthogonal-events table may change other fields or emit; a test enumerates all pairs against both tables. In `CLOSED`, only `proc_seen` and `proc_gone` change anything.
 - **C6a** Timers fire in (`due`, `session`, `timer_kind`, `timer_key`) order before the event that advanced `now` is applied: two sessions with equal `due` fire in session order, two timers of one session with equal `due` fire in `timer_kind` then key order, and an event at `t` never sees a timer due before `t` unfired. Folding with `state.json` reloaded between two equal-`due` orphan timers emits them in the same order as one pass.
 - **C6b** Every emitted action's `id` follows the section 4 key table; two different causes never share an `id` (two `no_restart` alerts after two separate `resend` recoveries in one turn included), and one cause re-derived after a reload yields the same `id`.
@@ -342,7 +343,7 @@ Classifier
 Breaker, storm guard, backoff
 
 - **C16** With defaults, deaths 1 and 2 of one session inside 30 min each schedule a retry; death 3 opens the breaker and emits `notify` `breaker_open`.
-- **C17** A turn of at least `healthy_s` between deaths clears `attempts`; a turn of `healthy_s - 1` does not.
+- **C17** A turn of at least `healthy_s` between deaths clears `attempts`; a turn of `healthy_s - 1` does not. A late `turn_ended` for a run that already died is never healthy.
 - **C18** Attempts older than `window_s` do not count toward `max_retries`.
 - **C19** In `OPEN` past `cooldown_s`, a death gets exactly one probe retry, and the breaker becomes `HALF_OPEN` only when that probe is emitted; a second death in `HALF_OPEN` reopens with no retry.
 - **C19a** A retry dropped before emission (a `turn_started` during `BACKOFF`, or a full storm guard at due) leaves `attempts` and the breaker state exactly as they were before the death.
@@ -360,7 +361,7 @@ Breaker, storm guard, backoff
 Stuck and refused
 
 - **C30** A `run_queued` with no `turn_started` for `stuck_s`, while `W` is empty, is a death of class `stuck`, retryable, fast backoff. A message queued while a turn runs is judged stuck only `stuck_s` after that turn ends.
-- **C30c** A `turn_ended` for the queued run clears `queued`: a queued run withdrawn before it starts never yields a `stuck` death, while a `turn_ended` for another run leaves the queued message under C30.
+- **C30c** A `turn_ended` or `run_failed` for the queued run clears `queued`: a queued run withdrawn before it starts never yields a `stuck` death, a queued run that fails is one death, and a `turn_ended` for another run leaves the queued message under C30.
 - **C30b** When the stuck timer fires it clears `queued`: across 100 later ticks the session yields exactly one `stuck` death and at most one retry for it.
 - **C30a** A `turn_ended` with no prior `turn_started` for that run moves the session out of `NEW` per the table and never counts as a healthy run.
 - **C31** `turn_refused` never changes lifecycle state or breaker state.
@@ -380,7 +381,7 @@ Stalls and liveness
 - **C40** `wait_until` with a due time emits `continue` (reason `wait_until`) at that time and not before; with awaited work in `W` at that time it emits nothing, and the stall is judged `idle_s` after `W` empties.
 - **C41** A `RUNNING` turn with a `progress` event every 600 s for 3 h emits no `hung`; one silent for `silent_s` with `W` empty emits one `hung` and no `retry`.
 - **C42** Awaited `command` work older than `runaway_s` emits one `notify` `runaway` per work id, never twice across later ticks.
-- **C43** A `proc_seen` that persists `orphan_grace_s` past the last turn's end in `ENDED`, `WAITING`, `ESCALATED` or `CLOSED` emits one `orphan` per (`pid`, `start`); level `info` for `idle`, `act` for `busy` and `zombie`; a recycled pid with a new `start` is a new orphan.
+- **C43** A `proc_seen` that persists `orphan_grace_s` past the last turn's end in `ENDED`, `WAITING`, `ESCALATED` or `CLOSED` emits one `orphan` per (`pid`, `start`); level `info` for `idle`, `act` for `busy` and `zombie`; a recycled pid with a new `start` is a new orphan. The grace runs from the latest turn end, also for a process first seen during the turn.
 - **C44** Processes in `P` never count as liveness, and a stall action names them.
 - **C45** After `parent_gone`, every `notify` of that session carries `to = fallback`.
 
@@ -388,18 +389,20 @@ Adapters and I/O
 
 - **C46** Eight parallel `deliver()` workers, bypassing `scan.lock`, over one outbox run each action's command exactly once (`O_EXCL` claim).
 - **C46a** A second `scan` started while one holds `scan.lock` exits 0 without polling or delivering.
-- **C47** A `state.json` that is truncated, invalid JSON or stale against the log is rebuilt by folding the log and yields the same state as a clean fold.
+- **C46b** An outbox action emitted more than `[exec] max_age_s` (600) before delivery is claimed and recorded as a failed `action_result`, never run; after a policy edit the log already folded is refolded without emitting, so neither a newly set `[exec]` nor a policy edit sends old decisions.
+- **C46c** New actions reach the outbox before the fold cache is saved, and an outbox whose last line is torn is closed off before the next append.
+- **C47** A `state.json` that is truncated, invalid JSON or stale against the log (including a cache from another log of the same length) is rebuilt by folding the log and yields the same state as a clean fold.
 - **C48** A torn final line in `events.jsonl` is skipped and counted, and the fold of the rest is unchanged.
-- **C49** An invalid config exits 2 and runs no adapter; an unwritable state directory exits 75.
+- **C49** An invalid config (including a bad regex under `[policy]` or `[classifier]`) exits 2 and runs no adapter; an unwritable state directory exits 75.
 - **C50** `deadturn hook claude` and `deadturn hook codex` exit 0 and append exactly one event for each mapped payload from the captured fixtures, and exit 0 appending nothing for an unmapped or malformed payload.
 - **C50a** `deadturn ingest` appends valid lines and rejects (exit 2, nothing appended) a batch containing a line missing `v`, `eid`, `t` or `kind`.
-- **C50b** `deadturn status` prints one line per session with state, breaker state, `W` size and next timer, from a fixture log.
+- **C50b** `deadturn status` prints one line per session with state, breaker state, `W` size and next timer, from a fixture log; while a scan holds `scan.lock` it reads the saved cache and writes nothing.
 - **C50c** `deadturn replay LOG --diff P2` prints exactly the actions present under one policy and not the other; identical policies print nothing.
 - **C50d** An `exec.command` that sleeps past 30 s is killed, and its action gets `action_result` `ok = false`.
 - **C50e** A `detail` over 400 chars is cut to 397 plus `...`.
-- **C51** `proc` adapter: a killed agent pid yields `run_failed` with `vanished = true`, `error = "process vanished"`, no `run` and no `exit` field, which the core applies in `RUNNING` under the in-flight turn's `run` (two vanishings in turns `r1` and `r2` yield two distinct action ids) and ignores in `ENDED`; with a fixture `memory.events` whose `oom_kill` rose, `oom = true`; with a fixture journal line from `systemd-oomd` naming the agent's cgroup, `oom = true`; with neither readable, no `oom` field.
+- **C51** `proc` adapter: a killed agent pid yields `run_failed` with `vanished = true`, `error = "process vanished"`, no `run` and no `exit` field, which the core applies in `RUNNING` under the in-flight turn's `run` (two vanishings in turns `r1` and `r2` yield two distinct action ids) and ignores in `ENDED`; with a fixture `memory.events` whose `oom_kill` rose, `oom = true`; with a fixture journal line from `systemd-oomd` naming the agent's cgroup, `oom = true`; with neither readable, no `oom` field. An unreadable pidfile keeps the last seen pid while that process lives with the same start, so it never reports a live agent as vanished.
 - **C52** `proc` adapter: a child burning CPU (`cpu_min_s` per poll) yields `progress` `cpu`; a sleeping child yields none.
-- **C53** `proc` adapter: a detached process with cwd in the workdir appears as `proc_seen`; the agent runtime's own tree does not; a zombie child is `pstate = zombie`.
+- **C53** `proc` adapter: a detached process with cwd in the workdir appears as `proc_seen`; the agent runtime's own tree, its ancestors (the shell that launched it) and the watching process with its ancestors do not; a zombie child is `pstate = zombie`.
 - **C54** `t3` adapter, against a fixture database: a failed run yields `run_failed` with the whole error text; a run failed with the background-work refusal text yields `turn_refused`; a re-poll with no changes yields no events.
 - **C55** `t3` adapter: a fixture missing a required table yields no events, one log line and exit 0.
 
