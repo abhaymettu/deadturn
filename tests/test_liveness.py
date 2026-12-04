@@ -64,6 +64,13 @@ def test_C32_refused_resent_once_at_the_right_moment():
     assert [a["ref"] for a in out if a["type"] == "resend"] == ["m1"]
     r(ticks(11, 30000, 600), ev("work_ended", 30001, work="x"), ended(30002, "r1"))
     assert len(r.of("resend")) == 1
+    # a refusal arriving while ENDED with W empty is not resent by the refusal itself
+    r = Run()
+    r(started(0, "r1"), ended(10, "r1"))
+    out = r(ev("turn_refused", 20, ref="m2", reason="busy"))
+    assert out == [] and "m2" in r.s().refused
+    r(ev("work_ended", 30, work="none"))
+    assert [a["ref"] for a in r.of("resend")] == ["m2"]
     # with work pending, it waits for the work to end
     r = Run()
     r(started(0, "r1"), ev("work_started", 1, work="w", wkind="command", label="make"),

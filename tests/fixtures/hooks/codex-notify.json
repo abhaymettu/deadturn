@@ -1,0 +1,1 @@
+{"type":"agent-turn-complete","thread-id":"019a2b3c-4d5e-7f60-8a9b-0c1d2e3f4a5b","turn-id":"12","cwd":"/tmp/deadturn-fixture","input-messages":["run the tests"],"last-assistant-message":"All green.\nStop: waiting until 14:30"}

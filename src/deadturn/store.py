@@ -169,8 +169,6 @@ def deliver(sd: StateDir, command: list[str] | None, templates: dict[str, str] |
         except ValueError:
             continue
         claim = os.path.join(sd.claims, act["id"])
-        if os.path.exists(claim):
-            continue
         try:
             fd = os.open(claim, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
         except FileExistsError:
