@@ -1,0 +1,13 @@
+{"attempt":1,"cls":"oom","detail":"retry after oom: process killed: out of memory","id":"974ce4e9b7ba1433","kind":"retry","max":2,"run":"a1","session":"w5","t":1764800090.0,"to":"session","type":"retry"}
+{"attempt":1,"cls":"provider","detail":"retry after provider: API Error: 529 overloaded","id":"ae93fc9b88ec077e","kind":"retry","max":2,"run":"b1","session":"w6","t":1764800390.0,"to":"session","type":"retry"}
+{"attempt":1,"cls":"oom","detail":"retry after oom: out of memory","id":"d1b4be121a8827b3","kind":"retry","max":2,"run":"c1","session":"w1","t":1764801530.0,"to":"session","type":"retry"}
+{"attempt":1,"cls":"oom","detail":"retry after oom: out of memory","id":"331df20b3c30a333","kind":"retry","max":2,"run":"c1","session":"w2","t":1764801550.0,"to":"session","type":"retry"}
+{"attempt":1,"cls":"oom","detail":"retry after oom: out of memory","id":"0825be5b83069a26","kind":"retry","max":2,"run":"c1","session":"w3","t":1764801560.0,"to":"session","type":"retry"}
+{"attempt":1,"cls":"oom","detail":"retry after oom: out of memory","id":"72a49616a2a97cf1","kind":"retry","max":2,"run":"c1","session":"w4","t":1764801575.0,"to":"session","type":"retry"}
+{"attempt":2,"cls":"oom","detail":"retry after oom: out of memory","id":"d166092389e1c5d9","kind":"retry","max":2,"run":"a3","session":"w5","t":1764801590.0,"to":"session","type":"retry"}
+{"attempt":2,"cls":"provider","detail":"retry after provider: API Error: 529 overloaded","id":"cb2ddee8a90eb49f","kind":"retry","max":2,"run":"b2","session":"w6","t":1764801905.0,"to":"session","type":"retry"}
+{"detail":"no new turn within 600 s of the recovery action","id":"b4eba253a312fa76","kind":"no_restart","level":"act","session":"w1","t":1764802130.0,"to":"parent","type":"notify"}
+{"detail":"no new turn within 600 s of the recovery action","id":"4cd41addee10aaa4","kind":"no_restart","level":"act","session":"w2","t":1764802160.0,"to":"parent","type":"notify"}
+{"detail":"no new turn within 600 s of the recovery action","id":"aabf5998256e8e7c","kind":"no_restart","level":"act","session":"w3","t":1764802160.0,"to":"parent","type":"notify"}
+{"detail":"no new turn within 600 s of the recovery action","id":"77ff16b62e2b5095","kind":"no_restart","level":"act","session":"w4","t":1764802175.0,"to":"parent","type":"notify"}
+{"detail":"no new turn within 600 s of the recovery action","id":"5f8656ddbfa8aeac","kind":"no_restart","level":"act","session":"w5","t":1764802190.0,"to":"parent","type":"notify"}

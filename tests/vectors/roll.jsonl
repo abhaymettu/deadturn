@@ -1,0 +1,355 @@
+{"eid":"v000000","kind":"turn_started","run":"x1","session":"r000","t":1764800000.0,"v":1}
+{"eid":"v000308","kind":"tick","t":1764800000.0,"v":1}
+{"eid":"v000001","kind":"work_started","label":"command 0","session":"r000","t":1764800001.0,"v":1,"wkind":"command","work":"w0"}
+{"eid":"v000003","kind":"turn_started","run":"x1","session":"r001","t":1764800002.0,"v":1}
+{"eid":"v000004","kind":"work_started","label":"command 1","session":"r001","t":1764800003.0,"v":1,"wkind":"command","work":"w1"}
+{"eid":"v000006","kind":"turn_started","run":"x1","session":"r002","t":1764800004.0,"v":1}
+{"eid":"v000007","kind":"work_started","label":"command 2","session":"r002","t":1764800005.0,"v":1,"wkind":"command","work":"w2"}
+{"eid":"v000009","kind":"turn_started","run":"x1","session":"r003","t":1764800006.0,"v":1}
+{"eid":"v000010","kind":"work_started","label":"command 3","session":"r003","t":1764800007.0,"v":1,"wkind":"command","work":"w3"}
+{"eid":"v000012","kind":"turn_started","run":"x1","session":"r004","t":1764800008.0,"v":1}
+{"eid":"v000013","kind":"work_started","label":"command 4","session":"r004","t":1764800009.0,"v":1,"wkind":"command","work":"w4"}
+{"eid":"v000015","kind":"turn_started","run":"x1","session":"r005","t":1764800010.0,"v":1}
+{"eid":"v000016","kind":"work_started","label":"command 5","session":"r005","t":1764800011.0,"v":1,"wkind":"command","work":"w5"}
+{"eid":"v000018","kind":"turn_started","run":"x1","session":"r006","t":1764800012.0,"v":1}
+{"eid":"v000019","kind":"work_started","label":"command 6","session":"r006","t":1764800013.0,"v":1,"wkind":"command","work":"w6"}
+{"eid":"v000021","kind":"turn_started","run":"x1","session":"r007","t":1764800014.0,"v":1}
+{"eid":"v000022","kind":"work_started","label":"command 7","session":"r007","t":1764800015.0,"v":1,"wkind":"command","work":"w7"}
+{"eid":"v000309","kind":"tick","t":1764800015.0,"v":1}
+{"eid":"v000024","kind":"turn_started","run":"x1","session":"r008","t":1764800016.0,"v":1}
+{"eid":"v000025","kind":"work_started","label":"command 8","session":"r008","t":1764800017.0,"v":1,"wkind":"command","work":"w8"}
+{"eid":"v000027","kind":"turn_started","run":"x1","session":"r009","t":1764800018.0,"v":1}
+{"eid":"v000028","kind":"work_started","label":"command 9","session":"r009","t":1764800019.0,"v":1,"wkind":"command","work":"w9"}
+{"eid":"v000030","kind":"turn_started","run":"x1","session":"r010","t":1764800020.0,"v":1}
+{"eid":"v000031","kind":"work_started","label":"command 10","session":"r010","t":1764800021.0,"v":1,"wkind":"command","work":"w10"}
+{"eid":"v000033","kind":"turn_started","run":"x1","session":"r011","t":1764800022.0,"v":1}
+{"eid":"v000034","kind":"work_started","label":"command 11","session":"r011","t":1764800023.0,"v":1,"wkind":"command","work":"w11"}
+{"eid":"v000036","kind":"turn_started","run":"x1","session":"r012","t":1764800024.0,"v":1}
+{"eid":"v000037","kind":"work_started","label":"command 12","session":"r012","t":1764800025.0,"v":1,"wkind":"command","work":"w12"}
+{"eid":"v000039","kind":"turn_started","run":"x1","session":"r013","t":1764800026.0,"v":1}
+{"eid":"v000040","kind":"work_started","label":"command 13","session":"r013","t":1764800027.0,"v":1,"wkind":"command","work":"w13"}
+{"eid":"v000042","kind":"turn_started","run":"x1","session":"r014","t":1764800028.0,"v":1}
+{"eid":"v000043","kind":"work_started","label":"command 14","session":"r014","t":1764800029.0,"v":1,"wkind":"command","work":"w14"}
+{"eid":"v000045","kind":"turn_started","run":"x1","session":"r015","t":1764800030.0,"v":1}
+{"eid":"v000310","kind":"tick","t":1764800030.0,"v":1}
+{"eid":"v000046","kind":"work_started","label":"command 15","session":"r015","t":1764800031.0,"v":1,"wkind":"command","work":"w15"}
+{"eid":"v000048","kind":"turn_started","run":"x1","session":"r016","t":1764800032.0,"v":1}
+{"eid":"v000049","kind":"work_started","label":"command 16","session":"r016","t":1764800033.0,"v":1,"wkind":"command","work":"w16"}
+{"eid":"v000051","kind":"turn_started","run":"x1","session":"r017","t":1764800034.0,"v":1}
+{"eid":"v000052","kind":"work_started","label":"command 17","session":"r017","t":1764800035.0,"v":1,"wkind":"command","work":"w17"}
+{"eid":"v000054","kind":"turn_started","run":"x1","session":"r018","t":1764800036.0,"v":1}
+{"eid":"v000055","kind":"work_started","label":"command 18","session":"r018","t":1764800037.0,"v":1,"wkind":"command","work":"w18"}
+{"eid":"v000057","kind":"turn_started","run":"x1","session":"r019","t":1764800038.0,"v":1}
+{"eid":"v000058","kind":"work_started","label":"command 19","session":"r019","t":1764800039.0,"v":1,"wkind":"command","work":"w19"}
+{"eid":"v000060","kind":"turn_started","run":"x1","session":"r020","t":1764800040.0,"v":1}
+{"eid":"v000061","kind":"work_started","label":"command 20","session":"r020","t":1764800041.0,"v":1,"wkind":"command","work":"w20"}
+{"eid":"v000063","kind":"turn_started","run":"x1","session":"r021","t":1764800042.0,"v":1}
+{"eid":"v000064","kind":"work_started","label":"command 21","session":"r021","t":1764800043.0,"v":1,"wkind":"command","work":"w21"}
+{"eid":"v000066","kind":"turn_started","run":"x1","session":"r022","t":1764800044.0,"v":1}
+{"eid":"v000067","kind":"work_started","label":"command 22","session":"r022","t":1764800045.0,"v":1,"wkind":"command","work":"w22"}
+{"eid":"v000311","kind":"tick","t":1764800045.0,"v":1}
+{"eid":"v000069","kind":"turn_started","run":"x1","session":"r023","t":1764800046.0,"v":1}
+{"eid":"v000070","kind":"work_started","label":"command 23","session":"r023","t":1764800047.0,"v":1,"wkind":"command","work":"w23"}
+{"eid":"v000072","kind":"turn_started","run":"x1","session":"r024","t":1764800048.0,"v":1}
+{"eid":"v000073","kind":"work_started","label":"command 24","session":"r024","t":1764800049.0,"v":1,"wkind":"command","work":"w24"}
+{"eid":"v000075","kind":"turn_started","run":"x1","session":"r025","t":1764800050.0,"v":1}
+{"eid":"v000076","kind":"work_started","label":"command 25","session":"r025","t":1764800051.0,"v":1,"wkind":"command","work":"w25"}
+{"eid":"v000078","kind":"turn_started","run":"x1","session":"r026","t":1764800052.0,"v":1}
+{"eid":"v000079","kind":"work_started","label":"command 26","session":"r026","t":1764800053.0,"v":1,"wkind":"command","work":"w26"}
+{"eid":"v000081","kind":"turn_started","run":"x1","session":"r027","t":1764800054.0,"v":1}
+{"eid":"v000082","kind":"work_started","label":"command 27","session":"r027","t":1764800055.0,"v":1,"wkind":"command","work":"w27"}
+{"eid":"v000084","kind":"turn_started","run":"x1","session":"r028","t":1764800056.0,"v":1}
+{"eid":"v000085","kind":"work_started","label":"command 28","session":"r028","t":1764800057.0,"v":1,"wkind":"command","work":"w28"}
+{"eid":"v000087","kind":"turn_started","run":"x1","session":"r029","t":1764800058.0,"v":1}
+{"eid":"v000088","kind":"work_started","label":"command 29","session":"r029","t":1764800059.0,"v":1,"wkind":"command","work":"w29"}
+{"eid":"v000002","kind":"roll","run":"x1","session":"r000","t":1764800060.0,"v":1}
+{"eid":"v000090","kind":"turn_started","run":"x1","session":"r030","t":1764800060.0,"v":1}
+{"eid":"v000312","kind":"tick","t":1764800060.0,"v":1}
+{"eid":"v000091","kind":"work_started","label":"command 30","session":"r030","t":1764800061.0,"v":1,"wkind":"command","work":"w30"}
+{"eid":"v000005","kind":"roll","run":"x1","session":"r001","t":1764800062.0,"v":1}
+{"eid":"v000093","kind":"turn_started","run":"x1","session":"r031","t":1764800062.0,"v":1}
+{"eid":"v000094","kind":"work_started","label":"command 31","session":"r031","t":1764800063.0,"v":1,"wkind":"command","work":"w31"}
+{"eid":"v000008","kind":"roll","run":"x1","session":"r002","t":1764800064.0,"v":1}
+{"eid":"v000096","kind":"turn_started","run":"x1","session":"r032","t":1764800064.0,"v":1}
+{"eid":"v000097","kind":"work_started","label":"command 32","session":"r032","t":1764800065.0,"v":1,"wkind":"command","work":"w32"}
+{"eid":"v000011","kind":"roll","run":"x1","session":"r003","t":1764800066.0,"v":1}
+{"eid":"v000099","kind":"turn_started","run":"x1","session":"r033","t":1764800066.0,"v":1}
+{"eid":"v000100","kind":"work_started","label":"command 33","session":"r033","t":1764800067.0,"v":1,"wkind":"command","work":"w33"}
+{"eid":"v000014","kind":"roll","run":"x1","session":"r004","t":1764800068.0,"v":1}
+{"eid":"v000102","kind":"turn_started","run":"x1","session":"r034","t":1764800068.0,"v":1}
+{"eid":"v000103","kind":"work_started","label":"command 34","session":"r034","t":1764800069.0,"v":1,"wkind":"command","work":"w34"}
+{"eid":"v000017","kind":"roll","run":"x1","session":"r005","t":1764800070.0,"v":1}
+{"eid":"v000105","kind":"turn_started","run":"x1","session":"r035","t":1764800070.0,"v":1}
+{"eid":"v000106","kind":"work_started","label":"command 35","session":"r035","t":1764800071.0,"v":1,"wkind":"command","work":"w35"}
+{"eid":"v000020","kind":"roll","run":"x1","session":"r006","t":1764800072.0,"v":1}
+{"eid":"v000108","kind":"turn_started","run":"x1","session":"r036","t":1764800072.0,"v":1}
+{"eid":"v000109","kind":"work_started","label":"command 36","session":"r036","t":1764800073.0,"v":1,"wkind":"command","work":"w36"}
+{"eid":"v000023","kind":"roll","run":"x1","session":"r007","t":1764800074.0,"v":1}
+{"eid":"v000111","kind":"turn_started","run":"x1","session":"r037","t":1764800074.0,"v":1}
+{"eid":"v000112","kind":"work_started","label":"command 37","session":"r037","t":1764800075.0,"v":1,"wkind":"command","work":"w37"}
+{"eid":"v000313","kind":"tick","t":1764800075.0,"v":1}
+{"eid":"v000026","kind":"roll","run":"x1","session":"r008","t":1764800076.0,"v":1}
+{"eid":"v000114","kind":"turn_started","run":"x1","session":"r038","t":1764800076.0,"v":1}
+{"eid":"v000115","kind":"work_started","label":"command 38","session":"r038","t":1764800077.0,"v":1,"wkind":"command","work":"w38"}
+{"eid":"v000029","kind":"roll","run":"x1","session":"r009","t":1764800078.0,"v":1}
+{"eid":"v000117","kind":"turn_started","run":"x1","session":"r039","t":1764800078.0,"v":1}
+{"eid":"v000118","kind":"work_started","label":"command 39","session":"r039","t":1764800079.0,"v":1,"wkind":"command","work":"w39"}
+{"eid":"v000032","kind":"roll","run":"x1","session":"r010","t":1764800080.0,"v":1}
+{"eid":"v000120","kind":"turn_started","run":"x1","session":"r040","t":1764800080.0,"v":1}
+{"eid":"v000121","kind":"work_started","label":"command 40","session":"r040","t":1764800081.0,"v":1,"wkind":"command","work":"w40"}
+{"eid":"v000035","kind":"roll","run":"x1","session":"r011","t":1764800082.0,"v":1}
+{"eid":"v000123","kind":"turn_started","run":"x1","session":"r041","t":1764800082.0,"v":1}
+{"eid":"v000124","kind":"work_started","label":"command 41","session":"r041","t":1764800083.0,"v":1,"wkind":"command","work":"w41"}
+{"eid":"v000038","kind":"roll","run":"x1","session":"r012","t":1764800084.0,"v":1}
+{"eid":"v000126","kind":"turn_started","run":"x1","session":"r042","t":1764800084.0,"v":1}
+{"eid":"v000127","kind":"work_started","label":"command 42","session":"r042","t":1764800085.0,"v":1,"wkind":"command","work":"w42"}
+{"eid":"v000041","kind":"roll","run":"x1","session":"r013","t":1764800086.0,"v":1}
+{"eid":"v000129","kind":"turn_started","run":"x1","session":"r043","t":1764800086.0,"v":1}
+{"eid":"v000130","kind":"work_started","label":"command 43","session":"r043","t":1764800087.0,"v":1,"wkind":"command","work":"w43"}
+{"eid":"v000044","kind":"roll","run":"x1","session":"r014","t":1764800088.0,"v":1}
+{"eid":"v000132","kind":"turn_started","run":"x1","session":"r044","t":1764800088.0,"v":1}
+{"eid":"v000133","kind":"work_started","label":"command 44","session":"r044","t":1764800089.0,"v":1,"wkind":"command","work":"w44"}
+{"eid":"v000047","kind":"roll","run":"x1","session":"r015","t":1764800090.0,"v":1}
+{"eid":"v000135","kind":"turn_started","run":"x1","session":"r045","t":1764800090.0,"v":1}
+{"eid":"v000314","kind":"tick","t":1764800090.0,"v":1}
+{"eid":"v000136","kind":"work_started","label":"command 45","session":"r045","t":1764800091.0,"v":1,"wkind":"command","work":"w45"}
+{"eid":"v000050","kind":"roll","run":"x1","session":"r016","t":1764800092.0,"v":1}
+{"eid":"v000138","kind":"turn_started","run":"x1","session":"r046","t":1764800092.0,"v":1}
+{"eid":"v000139","kind":"work_started","label":"command 46","session":"r046","t":1764800093.0,"v":1,"wkind":"command","work":"w46"}
+{"eid":"v000053","kind":"roll","run":"x1","session":"r017","t":1764800094.0,"v":1}
+{"eid":"v000141","kind":"turn_started","run":"x1","session":"r047","t":1764800094.0,"v":1}
+{"eid":"v000142","kind":"work_started","label":"command 47","session":"r047","t":1764800095.0,"v":1,"wkind":"command","work":"w47"}
+{"eid":"v000056","kind":"roll","run":"x1","session":"r018","t":1764800096.0,"v":1}
+{"eid":"v000144","kind":"turn_started","run":"x1","session":"r048","t":1764800096.0,"v":1}
+{"eid":"v000145","kind":"work_started","label":"command 48","session":"r048","t":1764800097.0,"v":1,"wkind":"command","work":"w48"}
+{"eid":"v000059","kind":"roll","run":"x1","session":"r019","t":1764800098.0,"v":1}
+{"eid":"v000147","kind":"turn_started","run":"x1","session":"r049","t":1764800098.0,"v":1}
+{"eid":"v000148","kind":"work_started","label":"command 49","session":"r049","t":1764800099.0,"v":1,"wkind":"command","work":"w49"}
+{"eid":"v000062","kind":"roll","run":"x1","session":"r020","t":1764800100.0,"v":1}
+{"eid":"v000150","kind":"turn_started","run":"x1","session":"r050","t":1764800100.0,"v":1}
+{"eid":"v000151","kind":"work_started","label":"command 50","session":"r050","t":1764800101.0,"v":1,"wkind":"command","work":"w50"}
+{"eid":"v000065","kind":"roll","run":"x1","session":"r021","t":1764800102.0,"v":1}
+{"eid":"v000153","kind":"turn_started","run":"x1","session":"r051","t":1764800102.0,"v":1}
+{"eid":"v000154","kind":"work_started","label":"command 51","session":"r051","t":1764800103.0,"v":1,"wkind":"command","work":"w51"}
+{"eid":"v000068","kind":"roll","run":"x1","session":"r022","t":1764800104.0,"v":1}
+{"eid":"v000156","kind":"turn_started","run":"x1","session":"r052","t":1764800104.0,"v":1}
+{"eid":"v000157","kind":"work_started","label":"command 52","session":"r052","t":1764800105.0,"v":1,"wkind":"command","work":"w52"}
+{"eid":"v000315","kind":"tick","t":1764800105.0,"v":1}
+{"eid":"v000071","kind":"roll","run":"x1","session":"r023","t":1764800106.0,"v":1}
+{"eid":"v000159","kind":"turn_started","run":"x1","session":"r053","t":1764800106.0,"v":1}
+{"eid":"v000160","kind":"work_started","label":"command 53","session":"r053","t":1764800107.0,"v":1,"wkind":"command","work":"w53"}
+{"eid":"v000074","kind":"roll","run":"x1","session":"r024","t":1764800108.0,"v":1}
+{"eid":"v000162","kind":"turn_started","run":"x1","session":"r054","t":1764800108.0,"v":1}
+{"eid":"v000163","kind":"work_started","label":"command 54","session":"r054","t":1764800109.0,"v":1,"wkind":"command","work":"w54"}
+{"eid":"v000077","kind":"roll","run":"x1","session":"r025","t":1764800110.0,"v":1}
+{"eid":"v000165","kind":"turn_started","run":"x1","session":"r055","t":1764800110.0,"v":1}
+{"eid":"v000166","kind":"work_started","label":"command 55","session":"r055","t":1764800111.0,"v":1,"wkind":"command","work":"w55"}
+{"eid":"v000080","kind":"roll","run":"x1","session":"r026","t":1764800112.0,"v":1}
+{"eid":"v000168","kind":"turn_started","run":"x1","session":"r056","t":1764800112.0,"v":1}
+{"eid":"v000169","kind":"work_started","label":"command 56","session":"r056","t":1764800113.0,"v":1,"wkind":"command","work":"w56"}
+{"eid":"v000083","kind":"roll","run":"x1","session":"r027","t":1764800114.0,"v":1}
+{"eid":"v000171","kind":"turn_started","run":"x1","session":"r057","t":1764800114.0,"v":1}
+{"eid":"v000172","kind":"work_started","label":"command 57","session":"r057","t":1764800115.0,"v":1,"wkind":"command","work":"w57"}
+{"eid":"v000086","kind":"roll","run":"x1","session":"r028","t":1764800116.0,"v":1}
+{"eid":"v000174","kind":"turn_started","run":"x1","session":"r058","t":1764800116.0,"v":1}
+{"eid":"v000175","kind":"work_started","label":"command 58","session":"r058","t":1764800117.0,"v":1,"wkind":"command","work":"w58"}
+{"eid":"v000089","kind":"roll","run":"x1","session":"r029","t":1764800118.0,"v":1}
+{"eid":"v000177","kind":"turn_started","run":"x1","session":"r059","t":1764800118.0,"v":1}
+{"eid":"v000178","kind":"work_started","label":"command 59","session":"r059","t":1764800119.0,"v":1,"wkind":"command","work":"w59"}
+{"eid":"v000092","kind":"roll","run":"x1","session":"r030","t":1764800120.0,"v":1}
+{"eid":"v000180","kind":"turn_started","run":"x1","session":"r060","t":1764800120.0,"v":1}
+{"eid":"v000316","kind":"tick","t":1764800120.0,"v":1}
+{"eid":"v000181","kind":"work_started","label":"command 60","session":"r060","t":1764800121.0,"v":1,"wkind":"command","work":"w60"}
+{"eid":"v000095","kind":"roll","run":"x1","session":"r031","t":1764800122.0,"v":1}
+{"eid":"v000183","kind":"turn_started","run":"x1","session":"r061","t":1764800122.0,"v":1}
+{"eid":"v000184","kind":"work_started","label":"command 61","session":"r061","t":1764800123.0,"v":1,"wkind":"command","work":"w61"}
+{"eid":"v000098","kind":"roll","run":"x1","session":"r032","t":1764800124.0,"v":1}
+{"eid":"v000186","kind":"turn_started","run":"x1","session":"r062","t":1764800124.0,"v":1}
+{"eid":"v000187","kind":"work_started","label":"command 62","session":"r062","t":1764800125.0,"v":1,"wkind":"command","work":"w62"}
+{"eid":"v000101","kind":"roll","run":"x1","session":"r033","t":1764800126.0,"v":1}
+{"eid":"v000189","kind":"turn_started","run":"x1","session":"r063","t":1764800126.0,"v":1}
+{"eid":"v000190","kind":"work_started","label":"command 63","session":"r063","t":1764800127.0,"v":1,"wkind":"command","work":"w63"}
+{"eid":"v000104","kind":"roll","run":"x1","session":"r034","t":1764800128.0,"v":1}
+{"eid":"v000192","kind":"turn_started","run":"x1","session":"r064","t":1764800128.0,"v":1}
+{"eid":"v000193","kind":"work_started","label":"command 64","session":"r064","t":1764800129.0,"v":1,"wkind":"command","work":"w64"}
+{"eid":"v000107","kind":"roll","run":"x1","session":"r035","t":1764800130.0,"v":1}
+{"eid":"v000195","kind":"turn_started","run":"x1","session":"r065","t":1764800130.0,"v":1}
+{"eid":"v000196","kind":"work_started","label":"command 65","session":"r065","t":1764800131.0,"v":1,"wkind":"command","work":"w65"}
+{"eid":"v000110","kind":"roll","run":"x1","session":"r036","t":1764800132.0,"v":1}
+{"eid":"v000198","kind":"turn_started","run":"x1","session":"r066","t":1764800132.0,"v":1}
+{"eid":"v000199","kind":"work_started","label":"command 66","session":"r066","t":1764800133.0,"v":1,"wkind":"command","work":"w66"}
+{"eid":"v000113","kind":"roll","run":"x1","session":"r037","t":1764800134.0,"v":1}
+{"eid":"v000201","kind":"turn_started","run":"x1","session":"r067","t":1764800134.0,"v":1}
+{"eid":"v000202","kind":"work_started","label":"command 67","session":"r067","t":1764800135.0,"v":1,"wkind":"command","work":"w67"}
+{"eid":"v000317","kind":"tick","t":1764800135.0,"v":1}
+{"eid":"v000116","kind":"roll","run":"x1","session":"r038","t":1764800136.0,"v":1}
+{"eid":"v000204","kind":"turn_started","run":"x1","session":"r068","t":1764800136.0,"v":1}
+{"eid":"v000205","kind":"work_started","label":"command 68","session":"r068","t":1764800137.0,"v":1,"wkind":"command","work":"w68"}
+{"eid":"v000119","kind":"roll","run":"x1","session":"r039","t":1764800138.0,"v":1}
+{"eid":"v000207","kind":"turn_started","run":"x1","session":"r069","t":1764800138.0,"v":1}
+{"eid":"v000208","kind":"work_started","label":"command 69","session":"r069","t":1764800139.0,"v":1,"wkind":"command","work":"w69"}
+{"eid":"v000122","kind":"roll","run":"x1","session":"r040","t":1764800140.0,"v":1}
+{"eid":"v000210","kind":"turn_started","run":"x1","session":"r070","t":1764800140.0,"v":1}
+{"eid":"v000211","kind":"work_started","label":"command 70","session":"r070","t":1764800141.0,"v":1,"wkind":"command","work":"w70"}
+{"eid":"v000125","kind":"roll","run":"x1","session":"r041","t":1764800142.0,"v":1}
+{"eid":"v000213","kind":"turn_started","run":"x1","session":"r071","t":1764800142.0,"v":1}
+{"eid":"v000214","kind":"work_started","label":"command 71","session":"r071","t":1764800143.0,"v":1,"wkind":"command","work":"w71"}
+{"eid":"v000128","kind":"roll","run":"x1","session":"r042","t":1764800144.0,"v":1}
+{"eid":"v000216","kind":"turn_started","run":"x1","session":"r072","t":1764800144.0,"v":1}
+{"eid":"v000217","kind":"work_started","label":"command 72","session":"r072","t":1764800145.0,"v":1,"wkind":"command","work":"w72"}
+{"eid":"v000131","kind":"roll","run":"x1","session":"r043","t":1764800146.0,"v":1}
+{"eid":"v000219","kind":"turn_started","run":"x1","session":"r073","t":1764800146.0,"v":1}
+{"eid":"v000220","kind":"work_started","label":"command 73","session":"r073","t":1764800147.0,"v":1,"wkind":"command","work":"w73"}
+{"eid":"v000134","kind":"roll","run":"x1","session":"r044","t":1764800148.0,"v":1}
+{"eid":"v000222","kind":"turn_started","run":"x1","session":"r074","t":1764800148.0,"v":1}
+{"eid":"v000223","kind":"work_started","label":"command 74","session":"r074","t":1764800149.0,"v":1,"wkind":"command","work":"w74"}
+{"eid":"v000137","kind":"roll","run":"x1","session":"r045","t":1764800150.0,"v":1}
+{"eid":"v000225","kind":"turn_started","run":"x1","session":"r075","t":1764800150.0,"v":1}
+{"eid":"v000318","kind":"tick","t":1764800150.0,"v":1}
+{"eid":"v000226","kind":"work_started","label":"command 75","session":"r075","t":1764800151.0,"v":1,"wkind":"command","work":"w75"}
+{"eid":"v000140","kind":"roll","run":"x1","session":"r046","t":1764800152.0,"v":1}
+{"eid":"v000228","kind":"turn_started","run":"x1","session":"r076","t":1764800152.0,"v":1}
+{"eid":"v000229","kind":"work_started","label":"command 76","session":"r076","t":1764800153.0,"v":1,"wkind":"command","work":"w76"}
+{"eid":"v000143","kind":"roll","run":"x1","session":"r047","t":1764800154.0,"v":1}
+{"eid":"v000231","kind":"turn_started","run":"x1","session":"r077","t":1764800154.0,"v":1}
+{"eid":"v000232","kind":"work_started","label":"command 77","session":"r077","t":1764800155.0,"v":1,"wkind":"command","work":"w77"}
+{"eid":"v000146","kind":"roll","run":"x1","session":"r048","t":1764800156.0,"v":1}
+{"eid":"v000234","kind":"turn_started","run":"x1","session":"r078","t":1764800156.0,"v":1}
+{"eid":"v000235","kind":"work_started","label":"command 78","session":"r078","t":1764800157.0,"v":1,"wkind":"command","work":"w78"}
+{"eid":"v000149","kind":"roll","run":"x1","session":"r049","t":1764800158.0,"v":1}
+{"eid":"v000237","kind":"turn_started","run":"x1","session":"r079","t":1764800158.0,"v":1}
+{"eid":"v000238","kind":"work_started","label":"command 79","session":"r079","t":1764800159.0,"v":1,"wkind":"command","work":"w79"}
+{"eid":"v000152","kind":"roll","run":"x1","session":"r050","t":1764800160.0,"v":1}
+{"eid":"v000240","kind":"turn_started","run":"x1","session":"r080","t":1764800160.0,"v":1}
+{"eid":"v000241","kind":"work_started","label":"command 80","session":"r080","t":1764800161.0,"v":1,"wkind":"command","work":"w80"}
+{"eid":"v000155","kind":"roll","run":"x1","session":"r051","t":1764800162.0,"v":1}
+{"eid":"v000243","kind":"turn_started","run":"x1","session":"r081","t":1764800162.0,"v":1}
+{"eid":"v000244","kind":"work_started","label":"command 81","session":"r081","t":1764800163.0,"v":1,"wkind":"command","work":"w81"}
+{"eid":"v000158","kind":"roll","run":"x1","session":"r052","t":1764800164.0,"v":1}
+{"eid":"v000246","kind":"turn_started","run":"x1","session":"r082","t":1764800164.0,"v":1}
+{"eid":"v000247","kind":"work_started","label":"command 82","session":"r082","t":1764800165.0,"v":1,"wkind":"command","work":"w82"}
+{"eid":"v000319","kind":"tick","t":1764800165.0,"v":1}
+{"eid":"v000161","kind":"roll","run":"x1","session":"r053","t":1764800166.0,"v":1}
+{"eid":"v000249","kind":"turn_started","run":"x1","session":"r083","t":1764800166.0,"v":1}
+{"eid":"v000250","kind":"work_started","label":"command 83","session":"r083","t":1764800167.0,"v":1,"wkind":"command","work":"w83"}
+{"eid":"v000164","kind":"roll","run":"x1","session":"r054","t":1764800168.0,"v":1}
+{"eid":"v000252","kind":"turn_started","run":"x1","session":"r084","t":1764800168.0,"v":1}
+{"eid":"v000253","kind":"work_started","label":"command 84","session":"r084","t":1764800169.0,"v":1,"wkind":"command","work":"w84"}
+{"eid":"v000167","kind":"roll","run":"x1","session":"r055","t":1764800170.0,"v":1}
+{"eid":"v000255","kind":"turn_started","run":"x1","session":"r085","t":1764800170.0,"v":1}
+{"eid":"v000256","kind":"work_started","label":"command 85","session":"r085","t":1764800171.0,"v":1,"wkind":"command","work":"w85"}
+{"eid":"v000170","kind":"roll","run":"x1","session":"r056","t":1764800172.0,"v":1}
+{"eid":"v000258","kind":"turn_started","run":"x1","session":"r086","t":1764800172.0,"v":1}
+{"eid":"v000259","kind":"work_started","label":"child 86","session":"r086","t":1764800173.0,"v":1,"wkind":"child","work":"w86"}
+{"eid":"v000173","kind":"roll","run":"x1","session":"r057","t":1764800174.0,"v":1}
+{"eid":"v000261","kind":"turn_started","run":"x1","session":"r087","t":1764800174.0,"v":1}
+{"eid":"v000262","kind":"work_started","label":"child 87","session":"r087","t":1764800175.0,"v":1,"wkind":"child","work":"w87"}
+{"eid":"v000176","kind":"roll","run":"x1","session":"r058","t":1764800176.0,"v":1}
+{"eid":"v000264","kind":"turn_started","run":"x1","session":"r088","t":1764800176.0,"v":1}
+{"eid":"v000265","kind":"work_started","label":"child 88","session":"r088","t":1764800177.0,"v":1,"wkind":"child","work":"w88"}
+{"eid":"v000179","kind":"roll","run":"x1","session":"r059","t":1764800178.0,"v":1}
+{"eid":"v000267","kind":"turn_started","run":"x1","session":"r089","t":1764800178.0,"v":1}
+{"eid":"v000268","kind":"work_started","label":"child 89","session":"r089","t":1764800179.0,"v":1,"wkind":"child","work":"w89"}
+{"eid":"v000182","kind":"roll","run":"x1","session":"r060","t":1764800180.0,"v":1}
+{"eid":"v000270","kind":"turn_started","run":"x1","session":"r090","t":1764800180.0,"v":1}
+{"eid":"v000320","kind":"tick","t":1764800180.0,"v":1}
+{"eid":"v000271","kind":"work_started","label":"child 90","session":"r090","t":1764800181.0,"v":1,"wkind":"child","work":"w90"}
+{"eid":"v000185","kind":"roll","run":"x1","session":"r061","t":1764800182.0,"v":1}
+{"eid":"v000273","kind":"turn_started","run":"x1","session":"r091","t":1764800182.0,"v":1}
+{"eid":"v000274","kind":"work_started","label":"child 91","session":"r091","t":1764800183.0,"v":1,"wkind":"child","work":"w91"}
+{"eid":"v000188","kind":"roll","run":"x1","session":"r062","t":1764800184.0,"v":1}
+{"eid":"v000276","kind":"turn_started","run":"x1","session":"r092","t":1764800184.0,"v":1}
+{"eid":"v000277","kind":"work_started","label":"child 92","session":"r092","t":1764800185.0,"v":1,"wkind":"child","work":"w92"}
+{"eid":"v000191","kind":"roll","run":"x1","session":"r063","t":1764800186.0,"v":1}
+{"eid":"v000279","kind":"turn_started","run":"x1","session":"r093","t":1764800186.0,"v":1}
+{"eid":"v000280","kind":"work_started","label":"child 93","session":"r093","t":1764800187.0,"v":1,"wkind":"child","work":"w93"}
+{"eid":"v000194","kind":"roll","run":"x1","session":"r064","t":1764800188.0,"v":1}
+{"eid":"v000282","kind":"turn_started","run":"x1","session":"r094","t":1764800188.0,"v":1}
+{"eid":"v000283","kind":"work_started","label":"child 94","session":"r094","t":1764800189.0,"v":1,"wkind":"child","work":"w94"}
+{"eid":"v000197","kind":"roll","run":"x1","session":"r065","t":1764800190.0,"v":1}
+{"eid":"v000285","kind":"turn_started","run":"x1","session":"r095","t":1764800190.0,"v":1}
+{"eid":"v000286","kind":"work_started","label":"child 95","session":"r095","t":1764800191.0,"v":1,"wkind":"child","work":"w95"}
+{"eid":"v000200","kind":"roll","run":"x1","session":"r066","t":1764800192.0,"v":1}
+{"eid":"v000288","kind":"turn_started","run":"x1","session":"r096","t":1764800192.0,"v":1}
+{"eid":"v000289","kind":"work_started","label":"subagent 96","session":"r096","t":1764800193.0,"v":1,"wkind":"subagent","work":"w96"}
+{"eid":"v000203","kind":"roll","run":"x1","session":"r067","t":1764800194.0,"v":1}
+{"eid":"v000291","kind":"turn_started","run":"x1","session":"r097","t":1764800194.0,"v":1}
+{"eid":"v000292","kind":"work_started","label":"subagent 97","session":"r097","t":1764800195.0,"v":1,"wkind":"subagent","work":"w97"}
+{"eid":"v000321","kind":"tick","t":1764800195.0,"v":1}
+{"eid":"v000206","kind":"roll","run":"x1","session":"r068","t":1764800196.0,"v":1}
+{"eid":"v000294","kind":"turn_started","run":"x1","session":"r098","t":1764800196.0,"v":1}
+{"eid":"v000209","kind":"roll","run":"x1","session":"r069","t":1764800198.0,"v":1}
+{"eid":"v000296","kind":"turn_started","run":"x1","session":"r099","t":1764800198.0,"v":1}
+{"eid":"v000212","kind":"roll","run":"x1","session":"r070","t":1764800200.0,"v":1}
+{"eid":"v000298","kind":"turn_started","run":"x1","session":"r100","t":1764800200.0,"v":1}
+{"eid":"v000215","kind":"roll","run":"x1","session":"r071","t":1764800202.0,"v":1}
+{"eid":"v000300","kind":"turn_started","run":"x1","session":"r101","t":1764800202.0,"v":1}
+{"eid":"v000218","kind":"roll","run":"x1","session":"r072","t":1764800204.0,"v":1}
+{"eid":"v000302","kind":"turn_started","run":"x1","session":"r102","t":1764800204.0,"v":1}
+{"eid":"v000221","kind":"roll","run":"x1","session":"r073","t":1764800206.0,"v":1}
+{"eid":"v000304","kind":"turn_started","run":"x1","session":"r103","t":1764800206.0,"v":1}
+{"eid":"v000224","kind":"roll","run":"x1","session":"r074","t":1764800208.0,"v":1}
+{"eid":"v000306","kind":"turn_started","run":"x1","session":"r104","t":1764800208.0,"v":1}
+{"eid":"v000227","kind":"roll","run":"x1","session":"r075","t":1764800210.0,"v":1}
+{"eid":"v000322","kind":"tick","t":1764800210.0,"v":1}
+{"eid":"v000230","kind":"roll","run":"x1","session":"r076","t":1764800212.0,"v":1}
+{"eid":"v000233","kind":"roll","run":"x1","session":"r077","t":1764800214.0,"v":1}
+{"eid":"v000236","kind":"roll","run":"x1","session":"r078","t":1764800216.0,"v":1}
+{"eid":"v000239","kind":"roll","run":"x1","session":"r079","t":1764800218.0,"v":1}
+{"eid":"v000242","kind":"roll","run":"x1","session":"r080","t":1764800220.0,"v":1}
+{"eid":"v000245","kind":"roll","run":"x1","session":"r081","t":1764800222.0,"v":1}
+{"eid":"v000248","kind":"roll","run":"x1","session":"r082","t":1764800224.0,"v":1}
+{"eid":"v000323","kind":"tick","t":1764800225.0,"v":1}
+{"eid":"v000251","kind":"roll","run":"x1","session":"r083","t":1764800226.0,"v":1}
+{"eid":"v000254","kind":"roll","run":"x1","session":"r084","t":1764800228.0,"v":1}
+{"eid":"v000257","kind":"roll","run":"x1","session":"r085","t":1764800230.0,"v":1}
+{"eid":"v000260","kind":"roll","run":"x1","session":"r086","t":1764800232.0,"v":1}
+{"eid":"v000263","kind":"roll","run":"x1","session":"r087","t":1764800234.0,"v":1}
+{"eid":"v000266","kind":"roll","run":"x1","session":"r088","t":1764800236.0,"v":1}
+{"eid":"v000269","kind":"roll","run":"x1","session":"r089","t":1764800238.0,"v":1}
+{"eid":"v000272","kind":"roll","run":"x1","session":"r090","t":1764800240.0,"v":1}
+{"eid":"v000324","kind":"tick","t":1764800240.0,"v":1}
+{"eid":"v000275","kind":"roll","run":"x1","session":"r091","t":1764800242.0,"v":1}
+{"eid":"v000278","kind":"roll","run":"x1","session":"r092","t":1764800244.0,"v":1}
+{"eid":"v000281","kind":"roll","run":"x1","session":"r093","t":1764800246.0,"v":1}
+{"eid":"v000284","kind":"roll","run":"x1","session":"r094","t":1764800248.0,"v":1}
+{"eid":"v000287","kind":"roll","run":"x1","session":"r095","t":1764800250.0,"v":1}
+{"eid":"v000290","kind":"roll","run":"x1","session":"r096","t":1764800252.0,"v":1}
+{"eid":"v000293","kind":"roll","run":"x1","session":"r097","t":1764800254.0,"v":1}
+{"eid":"v000325","kind":"tick","t":1764800255.0,"v":1}
+{"eid":"v000295","kind":"roll","run":"x1","session":"r098","t":1764800256.0,"v":1}
+{"eid":"v000297","kind":"roll","run":"x1","session":"r099","t":1764800258.0,"v":1}
+{"eid":"v000299","kind":"roll","run":"x1","session":"r100","t":1764800260.0,"v":1}
+{"eid":"v000301","kind":"roll","run":"x1","session":"r101","t":1764800262.0,"v":1}
+{"eid":"v000303","kind":"roll","run":"x1","session":"r102","t":1764800264.0,"v":1}
+{"eid":"v000305","kind":"roll","run":"x1","session":"r103","t":1764800266.0,"v":1}
+{"eid":"v000307","kind":"roll","run":"x1","session":"r104","t":1764800268.0,"v":1}
+{"eid":"v000326","kind":"tick","t":1764800270.0,"v":1}
+{"eid":"v000327","kind":"tick","t":1764800285.0,"v":1}
+{"eid":"v000328","kind":"tick","t":1764800300.0,"v":1}
+{"eid":"v000329","kind":"tick","t":1764800315.0,"v":1}
+{"eid":"v000330","kind":"tick","t":1764800330.0,"v":1}
+{"eid":"v000331","kind":"tick","t":1764800345.0,"v":1}
+{"eid":"v000332","kind":"tick","t":1764800360.0,"v":1}
+{"eid":"v000333","kind":"tick","t":1764800375.0,"v":1}
+{"eid":"v000334","kind":"tick","t":1764800390.0,"v":1}
+{"eid":"v000335","kind":"tick","t":1764800405.0,"v":1}
+{"eid":"v000336","kind":"tick","t":1764800420.0,"v":1}
+{"eid":"v000337","kind":"tick","t":1764800435.0,"v":1}
+{"eid":"v000338","kind":"tick","t":1764800450.0,"v":1}
+{"eid":"v000339","kind":"tick","t":1764800465.0,"v":1}
+{"eid":"v000340","kind":"tick","t":1764800480.0,"v":1}
+{"eid":"v000341","kind":"tick","t":1764800495.0,"v":1}
+{"eid":"v000342","kind":"tick","t":1764800510.0,"v":1}
+{"eid":"v000343","kind":"tick","t":1764800525.0,"v":1}
+{"eid":"v000344","kind":"tick","t":1764800540.0,"v":1}
+{"eid":"v000345","kind":"tick","t":1764800555.0,"v":1}
+{"eid":"v000346","kind":"tick","t":1764800570.0,"v":1}
+{"eid":"v000347","kind":"tick","t":1764800585.0,"v":1}
+{"eid":"v000348","kind":"tick","t":1764800600.0,"v":1}
+{"eid":"v000349","kind":"tick","t":1764800615.0,"v":1}
+{"eid":"v000350","kind":"tick","t":1764800630.0,"v":1}
+{"eid":"v000351","kind":"tick","t":1764800645.0,"v":1}
+{"eid":"v000352","kind":"tick","t":1764800660.0,"v":1}
+{"eid":"v000353","kind":"tick","t":1764800675.0,"v":1}
+{"eid":"v000354","kind":"tick","t":1764800690.0,"v":1}

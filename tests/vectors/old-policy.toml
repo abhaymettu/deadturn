@@ -1,0 +1,4 @@
+# The policy before the 2026-12-03 wave: one automatic retry per session, three per hour across sessions.
+[policy]
+max_retries = 1
+storm_per_hour = 3

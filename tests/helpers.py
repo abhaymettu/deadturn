@@ -31,8 +31,8 @@ def ticks(t0: float, t1: float, every: float = 15.0) -> list[dict[str, Any]]:
     return out
 
 
-def started(t: float, run: str = "r1", s: str = "s") -> dict[str, Any]:
-    return ev("turn_started", t, s, run=run)
+def started(t: float, run: str = "r1", s: str = "s", **f: Any) -> dict[str, Any]:
+    return ev("turn_started", t, s, run=run, **f)
 
 
 def ended(t: float, run: str = "r1", marker: str = "done", s: str = "s", **f: Any) -> dict[str, Any]:
