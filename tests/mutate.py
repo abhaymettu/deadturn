@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Hand mutants M1 to M34 (DESIGN 13). Each breaks one claimed property; the claim tests named must fail on it.
+"""Hand mutants M1 to M35 (DESIGN 13). Each breaks one claimed property; the claim tests named must fail on it.
 
 usage: python3 tests/mutate.py [--workers N] [--only M7]
 The unmutated suite must pass first. Each mutant runs in its own copy of src/ and tests/, and is killed when its
@@ -121,6 +121,8 @@ MUTANTS = [
       (M, "    s.escalated_run = run\n    s.queued = None\n", "    s.escalated_run = run\n")], k("C34b")),
     ("M34", "run_queued accepted in ESCALATED", [(M, '    "run_queued": _ALL - {ESCALATED, CLOSED},',
                                                   '    "run_queued": _ALL - {CLOSED},')], k("C34b")),
+    ("M35", "turn_ended for the queued run leaves queued set",
+     [(M, "            s.queued = None  # C30c: the queued run ended without starting (withdrawn)\n", "")], k("C30c")),
 ]
 
 
@@ -136,10 +138,11 @@ def pytest(cwd: str, selector: str | None, timeout: float = 300) -> int:
 
 
 def copy_tree(dst: str) -> None:
-    for d in ("src", "tests"):
+    for d in ("src", "tests", "scripts", "docs"):
         shutil.copytree(os.path.join(ROOT, d), os.path.join(dst, d),
                         ignore=shutil.ignore_patterns("__pycache__", "*.egg-info"))
-    shutil.copy(os.path.join(ROOT, "pyproject.toml"), dst)
+    for f in ("pyproject.toml", "DESIGN.md"):
+        shutil.copy(os.path.join(ROOT, f), dst)
 
 
 def run_mutant(m: tuple) -> tuple[str, str, str]:

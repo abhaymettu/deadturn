@@ -98,7 +98,7 @@ Fail-open where silence costs more. An unknown crash gets one bounded retry, a b
 
 Delivery is at most once. Each action runs your command once, guarded by an `O_CREAT|O_EXCL` claim; a lost one is caught by the 10 min recovery deadline.
 
-Every claim is a test. The 69 claims in `DESIGN.md` map to tests in `docs/CLAIMS.md`, and the suite kills all 34 hand mutants of the core (`make verify`).
+Every claim is a test. The 70 claims in `DESIGN.md` map to tests in `docs/CLAIMS.md`, and the suite kills all 35 hand mutants of the core (`make verify`).
 
 ## Layout
 

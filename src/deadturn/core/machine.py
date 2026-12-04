@@ -554,6 +554,8 @@ def _lifecycle(c: _Ctx, s: Session, ev: dict[str, Any]) -> None:
         if healthy:
             _breaker_success(s)
         s.run = run
+        if s.queued is not None and s.queued[0] == run:
+            s.queued = None  # C30c: the queued run ended without starting (withdrawn)
         s.started_run = None
         s.turn_start = None
         s.pending = None

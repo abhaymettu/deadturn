@@ -142,7 +142,7 @@ Event dedupe is per session by `eid`. A `tick` carries no `session` and is never
 
 Every transition into `ESCALATED` records `escalated_run` (the run that caused it, if any) and clears `queued`, any pending retry and the stuck timer; `run_queued` is ignored there. Only evidence that the agent ran again leaves `ESCALATED`: a `turn_started`, or a `turn_ended` for a run other than `escalated_run` (then the turn-end rows apply as usual, since the session is demonstrably alive). A late `turn_ended` for `escalated_run` itself changes nothing. Nothing else in `ESCALATED` schedules a `retry`, `continue` or `resend`.
 
-A `turn_ended` whose run was never seen to start (the adapter attached mid-turn) is applied, but that turn is never a healthy run. `left_running_at` is the `now` at which the session last left `RUNNING`; a message queued behind a live turn is therefore judged stuck only `stuck_s` after that turn ends. In `CLOSED` every event is ignored except `proc_seen` and `proc_gone` (7.5).
+A `turn_ended` whose run was never seen to start (the adapter attached mid-turn) is applied, but that turn is never a healthy run. Every `turn_ended` row also clears `queued` when its run is the queued run: a queued message withdrawn before it starts is reported by its adapter as a `turn_ended` `wait` for that run. `left_running_at` is the `now` at which the session last left `RUNNING`; a message queued behind a live turn is therefore judged stuck only `stuck_s` after that turn ends. In `CLOSED` every event is ignored except `proc_seen` and `proc_gone` (7.5).
 
 Every (state, event kind) pair not in the table leaves the **lifecycle state** unchanged. The remaining event kinds never change lifecycle state directly; each has one handler for orthogonal fields, and those handlers are the only other code that may emit actions:
 
@@ -262,9 +262,9 @@ Lives outside the core distribution, registered through the `deadturn.adapters` 
 
 - Opens the database read-only (`file:...?mode=ro`, `uri=True`), with a 2 s busy timeout.
 - **Schema guard.** Checks the projection tables and columns it reads (runs, turn items, provider threads, subagents, scheduled tasks); any missing: one log line, no events, exit 0.
-- Runs: diffing the newest run per thread between polls gives `run_queued`, `turn_started`, `turn_ended` (marker rule on the final assistant message), `run_failed` (whole error text from the last error turn item). A failed run whose error text says the runtime still runs background work becomes `turn_refused` instead.
+- Runs: diffing the newest run per thread between polls gives `run_queued`, `turn_started`, `turn_ended` (marker rule on the final assistant message), `run_failed` (whole error text from the last error turn item). A failed run whose error text says the runtime still runs background work becomes `turn_refused` instead. A run interrupted or cancelled after it started ends as `turn_ended` `wait` (a human stopped it); one withdrawn before it started ends as `turn_ended` `wait` for that run, which clears `queued` (C30c).
 - Work: `pendingBackgroundTasks`, running subagent rows (younger than 3 h), running child threads and enabled scheduled tasks diff into `work_started` / `work_ended`.
-- Executor template: `t3 thread send <session> --stdin` for `retry`, `continue` and `resend`; `notify` to a configured coordinator thread.
+- Executor template: `t3 thread send <session> -` (message on stdin) for `retry`, `continue` and `resend`; `notify` to a configured coordinator thread.
 
 ## 9. Configuration, CLI, state directory
 
@@ -360,6 +360,7 @@ Breaker, storm guard, backoff
 Stuck and refused
 
 - **C30** A `run_queued` with no `turn_started` for `stuck_s`, while `W` is empty, is a death of class `stuck`, retryable, fast backoff. A message queued while a turn runs is judged stuck only `stuck_s` after that turn ends.
+- **C30c** A `turn_ended` for the queued run clears `queued`: a queued run withdrawn before it starts never yields a `stuck` death, while a `turn_ended` for another run leaves the queued message under C30.
 - **C30b** When the stuck timer fires it clears `queued`: across 100 later ticks the session yields exactly one `stuck` death and at most one retry for it.
 - **C30a** A `turn_ended` with no prior `turn_started` for that run moves the session out of `NEW` per the table and never counts as a healthy run.
 - **C31** `turn_refused` never changes lifecycle state or breaker state.
@@ -451,6 +452,7 @@ Golden vectors in `tests/vectors/*.jsonl` (events in, actions expected), shared 
 | M32 | `continue` emitted beside a `resend` on one event | C34a |
 | M33 | stuck timer allowed in `ESCALATED` | C34b |
 | M34 | `run_queued` accepted in `ESCALATED` | C34b |
+| M35 | `turn_ended` for the queued run leaves `queued` set | C30c |
 
 Measurements for the README, each from a committed script (`scripts/bench.py`): replay throughput (events per second) on a 100,000-event vector; one `scan` pass with 50 sessions and the `proc` adapter, p50 and p99 wall time on the Linux VPS and on Apple silicon; C29 and C39 vectors before and after. No README number without its script.
 
