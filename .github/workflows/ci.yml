@@ -34,3 +34,11 @@ jobs:
           deadturn --version
       - name: Verify (claim tests, golden vectors, mutants)
         run: make verify PYTHON=python
+      - name: Bench
+        if: always()
+        run: python scripts/bench.py --events 20000 --scans 10 --out bench-out/bench-${{ matrix.os }}-py${{ matrix.python }}.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: bench-${{ matrix.os }}-py${{ matrix.python }}
+          path: bench-out/

@@ -212,6 +212,7 @@ class ProcAdapter:
             procs = self.host.procs()
         except (OSError, subprocess.SubprocessError, ValueError, IndexError):
             procs = None
+        all_cwds: dict[int, str] | None = None
         for s in self.sessions:
             sid = s["id"]
             prev = cur.get(sid) or {}
@@ -245,7 +246,9 @@ class ProcAdapter:
             # workdir processes, minus the agent's own tree
             try:
                 others = sorted(p for p in procs if p not in tree)
-                cwds = self.host.cwds(others)
+                if all_cwds is None:
+                    all_cwds = self.host.cwds(sorted(procs))  # one read per pass, shared by every session
+                cwds = {p: all_cwds[p] for p in others if p in all_cwds}
             except (OSError, subprocess.SubprocessError):
                 events.append(dict(base, kind="probe_failed", probe="proc", eid=f"probe|proc|{now!r}"))
                 nxt["procs"] = prev.get("procs", {})
