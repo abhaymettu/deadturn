@@ -180,3 +180,45 @@ def test_C53_the_agent_launcher_and_the_watcher_are_not_orphans(tmp_path, monkey
         assert launcher.pid not in seen and os.getpid() not in seen and agent_pid not in seen
     finally:
         _kill(launcher)
+
+
+def test_C53_a_symlinked_workdir_matches_its_processes(tmp_path):
+    real = tmp_path / "real"
+    real.mkdir()
+    link = tmp_path / "link"
+    link.symlink_to(real)
+    pidfile = tmp_path / "agent.pid"
+    agent = _spawn(["sleep", "60"], str(tmp_path), pidfile)
+    worker = _spawn(["sleep", "60"], str(real))
+    try:
+        evs, _ = _adapter(tmp_path, pidfile, workdir=link).poll(None)
+        assert worker.pid in [e["pid"] for e in evs if e["kind"] == "proc_seen"]
+    finally:
+        _kill(agent)
+        _kill(worker)
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="/proc cwd reads")
+def test_C53_a_scan_that_reads_no_cwd_is_a_probe_failure(tmp_path, monkeypatch):
+    from deadturn.adapters import proc as procmod
+    pidfile = tmp_path / "agent.pid"
+    agent = _spawn(["sleep", "60"], str(tmp_path), pidfile)
+    gone = _spawn(["sleep", "60"], str(tmp_path))
+    real = os.readlink
+
+    def readlink(path, *a, **k):
+        if path.endswith("/cwd"):
+            raise PermissionError(13, "denied")
+        return real(path, *a, **k)
+    try:
+        a = _adapter(tmp_path, pidfile)
+        monkeypatch.setattr(procmod.os, "readlink", readlink)
+        evs, _ = a.poll(None)
+        assert [e["probe"] for e in evs if e["kind"] == "probe_failed"] == ["proc"]
+        monkeypatch.setattr(procmod.os, "readlink", lambda p, *a, **k: (_ for _ in ()).throw(FileNotFoundError(2, "x"))
+                            if p.endswith(f"/{gone.pid}/cwd") else real(p, *a, **k))
+        evs, _ = a.poll(None)
+        assert [e for e in evs if e["kind"] == "probe_failed"] == []
+    finally:
+        _kill(agent)
+        _kill(gone)

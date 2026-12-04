@@ -59,6 +59,9 @@ class StateDir:
             with open(probe, "w") as f:
                 f.write("ok")
             os.unlink(probe)
+            for name in ("events.jsonl", "outbox.jsonl"):  # files that already exist must take appends (C49)
+                if os.path.exists(os.path.join(self.path, name)):
+                    os.close(os.open(os.path.join(self.path, name), os.O_WRONLY | os.O_APPEND))
         except OSError as e:
             raise StateDirError(f"state directory {self.path} is not writable: {e.strerror}") from None
         self.events = os.path.join(self.path, "events.jsonl")

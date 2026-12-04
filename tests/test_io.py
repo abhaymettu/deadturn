@@ -142,6 +142,13 @@ def test_C49_invalid_config_exits_2_unwritable_state_exits_75(tmp_path, capsys):
         assert main(["--config", os.devnull, "--state-dir", str(ro / "state"), "scan"]) == 75
     finally:
         os.chmod(ro, 0o700)
+    # an existing log or outbox that cannot be appended to is an unusable state directory too
+    for name in ("events.jsonl", "outbox.jsonl"):
+        sd = tmp_path / f"ro-{name}"
+        sd.mkdir()
+        (sd / name).write_text("")
+        os.chmod(sd / name, 0o444)
+        assert main(["--config", os.devnull, "--state-dir", str(sd), "scan"]) == 75, name
 
 
 def _hook(tmp_path, runtime, name, argv=False):
@@ -341,3 +348,24 @@ def test_C50b_status_never_writes_while_a_scan_holds_the_lock(tmp_path):
         assert not os.path.exists(sd.state) and not os.path.exists(sd.outbox)
     finally:
         os.close(fd)
+
+
+def test_C50f_jsonl_source_truncated_or_replaced_is_read_from_its_start(tmp_path):
+    from deadturn.adapters.jsonl import JsonlAdapter
+    src = tmp_path / "agent.jsonl"
+    with open(src, "w") as f:
+        for i in range(3):
+            f.write(json.dumps(started(i, f"r{i}", s="a")) + "\n")
+    a = JsonlAdapter(str(src))
+    evs, cur = a.poll(None)
+    assert len(evs) == 3
+    src.write_text(json.dumps(started(10, "n1", s="a")) + "\n")  # truncated in place
+    evs, cur = a.poll(cur)
+    assert [e["run"] for e in evs] == ["n1"]
+    new = tmp_path / "agent.new"  # rotated: a new file, longer than the old offset
+    with open(new, "w") as f:
+        for i in range(5):
+            f.write(json.dumps(started(20 + i, f"m{i}", s="a")) + "\n")
+    os.replace(new, src)
+    evs, cur = a.poll(cur)
+    assert [e["run"] for e in evs] == [f"m{i}" for i in range(5)]

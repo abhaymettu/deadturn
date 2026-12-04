@@ -67,7 +67,7 @@ Unknown `kind` or `v`: the line is counted and skipped. A line that does not par
 
 ## 4. Action protocol (output)
 
-Every action: `id` (16 hex chars, `sha256(session|type|key)`), `type`, `session`, `t`, `to` (`session`, `parent` or `fallback`), `kind`, `detail` (one line, at most 400 chars).
+Every action: `id` (16 hex chars of `sha256` over the JSON array `[session, type, key]`, so no field value can collide with another split), `type`, `session`, `t`, `to` (`session`, `parent` or `fallback`), `kind`, `detail` (one line, at most 400 chars).
 
 | type | to | effect the executor performs |
 |---|---|---|
@@ -242,6 +242,7 @@ All adapters share one contract: `poll(cursor) -> (events, cursor)`, determinist
 ### 8.1 `jsonl` and runtime shims (Claude Code, Codex, any CLI runner)
 
 - `deadturn ingest`: validated events on stdin, appended under `flock`. Any runner that can print a line can be watched.
+- `[[jsonl]]` sources: tailed by byte offset; the cursor also records the file's device and inode, and a file shorter than the offset or with a new inode is read from its start.
 - `deadturn hook claude`: reads one Claude Code hook payload on stdin, maps `UserPromptSubmit` to `turn_started`, `Stop` to `turn_ended` (marker rule applied to the last assistant message from the transcript path), `StopFailure` to `run_failed` with its error, `PostToolUse` to `progress` `tool`, `SubagentStart` / `SubagentStop` to `work_started` / `work_ended`, `SessionEnd` to `session_closed`. Appends and exits 0 in every case; a SIGKILL runs no hook, which is what 8.2 is for.
 - `deadturn hook codex`: the `notify` program; `agent-turn-complete` maps to `turn_ended`. With Codex hooks on: `Stop`, `SessionEnd`, `SubagentStart` / `SubagentStop` as above, and `PostModelRequest` with outcome `failed` to `run_failed`.
 - Marker rule (config): a list of `(regex, marker)` tried on the last non-empty line of the final assistant message, for example `^Stop:\s*done` to `done`, `^Stop:\s*waiting until (\d\d):(\d\d)` to `wait_until`. No rule matched: `done`, or `none` under `require_marker = true` (7.2).
@@ -254,7 +255,7 @@ Config per session: a pid source (pidfile, the hook payload's pid, or a `cmdline
 - **OOM evidence (Linux).** Before emitting that `run_failed`, read the agent cgroup's `memory.events` `oom_kill` counter and compare with the last poll; an increase sets `oom = true`. Also scan the journal for `systemd-oomd` kill lines naming that cgroup since the last poll (`journalctl --user -u systemd-oomd` or system scope if readable). Either source sets `oom = true`. Neither readable: `oom` stays absent, never false-positive.
 - **CPU progress.** Sum `utime + stime` over the agent's descendant tree (`/proc/<pid>/task/*/children` walk; `ps -o ppid,time` on macOS). An increase of at least `cpu_min_s` (default 1.0 s) since the last poll emits `progress` `cpu`.
 - **Workdir processes.** Processes whose cwd is inside the workdir (`/proc/*/cwd` on Linux, `lsof -a -d cwd -Fpn` on macOS), minus the agent's own tree up to and including the runtime process, become `proc_seen` with `pstate`: `zombie` for state `Z`, `busy` when their CPU rose by `cpu_min_s` since the last poll, else `idle`. A known pid no longer present becomes `proc_gone`.
-- Any read failure on the work tree emits `probe_failed` `work`; on the workdir scan, `probe_failed` `proc`.
+- Any read failure on the work tree emits `probe_failed` `work`; on the workdir scan, `probe_failed` `proc`. The workdir is compared after resolving symlinks. A cwd the kernel will not show (another user's or a non-dumpable process) is outside the scan; a pass that reads no cwd at all is a read failure.
 
 ### 8.3 `t3`: T3 Code `state.sqlite` (separate package `deadturn-t3`)
 
@@ -326,7 +327,7 @@ Core purity and replay
 - **C5a** An event whose `t` or `due` is not a finite number is invalid and never folded, so no timer of any session is stalled by it.
 - **C6** Every (lifecycle state, event kind) pair not in the section 5 lifecycle table leaves the lifecycle state unchanged, and only the handler named in the orthogonal-events table may change other fields or emit; a test enumerates all pairs against both tables. In `CLOSED`, only `proc_seen` and `proc_gone` change anything.
 - **C6a** Timers fire in (`due`, `session`, `timer_kind`, `timer_key`) order before the event that advanced `now` is applied: two sessions with equal `due` fire in session order, two timers of one session with equal `due` fire in `timer_kind` then key order, and an event at `t` never sees a timer due before `t` unfired. Folding with `state.json` reloaded between two equal-`due` orphan timers emits them in the same order as one pass.
-- **C6b** Every emitted action's `id` follows the section 4 key table; two different causes never share an `id` (two `no_restart` alerts after two separate `resend` recoveries in one turn included), and one cause re-derived after a reload yields the same `id`.
+- **C6b** Every emitted action's `id` follows the section 4 key table; two different causes never share an `id` (two `no_restart` alerts after two separate `resend` recoveries in one turn included), and one cause re-derived after a reload yields the same `id`; a `|` inside a session or run name never makes two causes share one.
 - **C7** A seeded fuzz of 10,000 random event streams never produces a state outside the 10 listed states or a breaker state outside its 3, and never emits two actions with one `id`.
 - **C8** The core package contains no string `statev2`, `orchestration_v2`, `t3code` or `.t3/`; a grep test fails on any.
 
@@ -360,7 +361,7 @@ Breaker, storm guard, backoff
 
 Stuck and refused
 
-- **C30** A `run_queued` with no `turn_started` for `stuck_s`, while `W` is empty, is a death of class `stuck`, retryable, fast backoff. A message queued while a turn runs is judged stuck only `stuck_s` after that turn ends.
+- **C30** A `run_queued` with no `turn_started` for `stuck_s`, while `W` is empty, is a death of class `stuck`, retryable, fast backoff. A message queued while a turn runs is judged stuck only `stuck_s` after that turn ends, and one queued while work is awaited only `stuck_s` after `W` empties, even when its first deadline was already armed.
 - **C30c** A `turn_ended` or `run_failed` for the queued run clears `queued`: a queued run withdrawn before it starts never yields a `stuck` death, a queued run that fails is one death, and a `turn_ended` for another run leaves the queued message under C30.
 - **C30b** When the stuck timer fires it clears `queued`: across 100 later ticks the session yields exactly one `stuck` death and at most one retry for it.
 - **C30a** A `turn_ended` with no prior `turn_started` for that run moves the session out of `NEW` per the table and never counts as a healthy run.
@@ -393,16 +394,17 @@ Adapters and I/O
 - **C46c** New actions reach the outbox before the fold cache is saved, and an outbox whose last line is torn is closed off before the next append.
 - **C47** A `state.json` that is truncated, invalid JSON or stale against the log (including a cache from another log of the same length) is rebuilt by folding the log and yields the same state as a clean fold.
 - **C48** A torn final line in `events.jsonl` is skipped and counted, and the fold of the rest is unchanged.
-- **C49** An invalid config (including a bad regex under `[policy]` or `[classifier]`) exits 2 and runs no adapter; an unwritable state directory exits 75.
+- **C49** An invalid config (including a bad regex under `[policy]` or `[classifier]`) exits 2 and runs no adapter; an unwritable state directory, or an existing `events.jsonl` or `outbox.jsonl` that cannot be appended to, exits 75.
 - **C50** `deadturn hook claude` and `deadturn hook codex` exit 0 and append exactly one event for each mapped payload from the captured fixtures, and exit 0 appending nothing for an unmapped or malformed payload.
-- **C50a** `deadturn ingest` appends valid lines and rejects (exit 2, nothing appended) a batch containing a line missing `v`, `eid`, `t` or `kind`.
+- **C50a** `deadturn ingest` appends valid lines and rejects (exit 2, nothing appended) a batch containing a line missing `v`, `eid`, `t` or `kind`, or a field outside section 2's enums and types (`source`, `wkind`, `pstate`, `probe`; string ids, integer `pid`, boolean `ok`, `oom`, `vanished`).
 - **C50b** `deadturn status` prints one line per session with state, breaker state, `W` size and next timer, from a fixture log; while a scan holds `scan.lock` it reads the saved cache and writes nothing.
 - **C50c** `deadturn replay LOG --diff P2` prints exactly the actions present under one policy and not the other; identical policies print nothing.
 - **C50d** An `exec.command` that sleeps past 30 s is killed, and its action gets `action_result` `ok = false`.
 - **C50e** A `detail` over 400 chars is cut to 397 plus `...`.
+- **C50f** A `jsonl` source that is truncated or replaced (a new inode) is read again from its start; no event written after the change is lost.
 - **C51** `proc` adapter: a killed agent pid yields `run_failed` with `vanished = true`, `error = "process vanished"`, no `run` and no `exit` field, which the core applies in `RUNNING` under the in-flight turn's `run` (two vanishings in turns `r1` and `r2` yield two distinct action ids) and ignores in `ENDED`; with a fixture `memory.events` whose `oom_kill` rose, `oom = true`; with a fixture journal line from `systemd-oomd` naming the agent's cgroup, `oom = true`; with neither readable, no `oom` field. An unreadable pidfile keeps the last seen pid while that process lives with the same start, so it never reports a live agent as vanished.
 - **C52** `proc` adapter: a child burning CPU (`cpu_min_s` per poll) yields `progress` `cpu`; a sleeping child yields none.
-- **C53** `proc` adapter: a detached process with cwd in the workdir appears as `proc_seen`; the agent runtime's own tree, its ancestors (the shell that launched it) and the watching process with its ancestors do not; a zombie child is `pstate = zombie`.
+- **C53** `proc` adapter: a detached process with cwd in the workdir appears as `proc_seen`; the agent runtime's own tree, its ancestors (the shell that launched it) and the watching process with its ancestors do not; a zombie child is `pstate = zombie`. A symlinked workdir matches its processes; a pass that reads no cwd emits `probe_failed` `proc`.
 - **C54** `t3` adapter, against a fixture database: a failed run yields `run_failed` with the whole error text; a run failed with the background-work refusal text yields `turn_refused`; a re-poll with no changes yields no events.
 - **C55** `t3` adapter: a fixture missing a required table yields no events, one log line and exit 0.
 

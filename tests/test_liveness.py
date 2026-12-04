@@ -348,3 +348,21 @@ def test_C32_a_ref_refused_again_after_its_resend_goes_to_a_human():
     assert len(r.of("resend")) == 1
     n = r.of("notify", "refused_expired")
     assert len(n) == 1 and "m1" in n[0]["detail"]
+
+
+def test_C34_the_stall_delay_restarts_when_work_empties_before_it_fires():
+    r = Run()
+    r(started(0, "r1"), ended(10, "r1", "none"), ev("work_started", 100, work="w", wkind="command"),
+      ev("work_ended", 200, work="w"), ticks(201, 799, 1))
+    assert not r.of("continue") and not r.of("notify", "stall")
+    r(tick(800))
+    assert len(r.of("continue")) == 1
+
+
+def test_C30_the_stuck_delay_restarts_when_work_empties_before_it_fires():
+    r = Run()
+    r(ev("run_queued", 0, run="q1"), ev("work_started", 100, work="w", wkind="command"),
+      ev("work_ended", 200, work="w"), ticks(201, 499, 1))
+    assert r.s().pending is None
+    r(tick(500))
+    assert r.s().pending is not None and r.s().pending.cls == "stuck"

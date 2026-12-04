@@ -211,3 +211,27 @@ def test_C5a_nonfinite_t_or_due_is_invalid_and_never_stalls_timers():
     # a folded stream skips it, and another session's retry still fires
     _, acts = fold([dict(base, due=float("nan")), started(20, "r1", s="b"), failed(30, "r1", s="b"), tick(100)])
     assert [a["type"] for a in acts] == ["retry"]
+
+
+def test_C6b_ids_never_collide_across_sessions_whose_names_contain_the_separator():
+    assert action_id("x|retry", "notify", "fail_closed|1") != action_id("x", "retry", "notify|fail_closed|1")
+    assert action_id("a", "b|c", "d") != action_id("a|b", "c", "d")
+    evs = [ev("run_failed", 0, "x|retry", run="1", error="401 unauthorized"),
+           started(1, "notify|fail_closed", s="x"), failed(2, "notify|fail_closed", s="x"), tick(30)]
+    _, acts = fold(evs)
+    assert sorted(a["type"] for a in acts) == ["notify", "retry"]
+    assert len({a["id"] for a in acts}) == 2
+
+
+def test_C50a_schema_enums_and_types_are_validated():
+    from deadturn.core import invalid
+    good = [ev("progress", 0, source="tool"), ev("work_started", 0, work="w", wkind="child"),
+            ev("proc_seen", 0, pid=3, start="1", cmd="x", pstate="idle"), ev("probe_failed", 0, probe="work"),
+            ev("action_result", 0, action="a", ok=False), failed(0, "r", oom=True)]
+    assert [invalid(e) for e in good] == [None] * len(good)
+    bad = [ev("progress", 0), ev("progress", 0, source="vibes"), ev("work_started", 0, work="w", wkind="job"),
+           ev("proc_seen", 0, pid=3, start="1"), ev("proc_seen", 0, pid=3, start="1", pstate="running"),
+           ev("proc_seen", 0, pid=True, start="1", pstate="idle"), ev("probe_failed", 0, probe="disk"),
+           ev("action_result", 0, action="a", ok="yes"), failed(0, "r", oom="true"), started(0, 7),
+           ev("work_ended", 0, work=["w"])]
+    assert all(invalid(e) is not None for e in bad), [e for e in bad if invalid(e) is None]

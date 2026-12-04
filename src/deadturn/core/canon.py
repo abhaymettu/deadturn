@@ -25,8 +25,9 @@ def dumps(obj: Any) -> str:
 
 
 def action_id(session: str, type_: str, key: str) -> str:
-    """16 hex chars of sha256(session|type|key): one cause, one id."""
-    return hashlib.sha256(f"{session}|{type_}|{key}".encode()).hexdigest()[:16]
+    """16 hex chars of sha256 of the JSON array [session, type, key]: one cause, one id. JSON keeps the fields
+    apart, so a `|` inside a session or run name cannot make two causes share an id (C6b)."""
+    return hashlib.sha256(json.dumps([session, type_, key], ensure_ascii=False).encode()).hexdigest()[:16]
 
 
 def unit(seed: Any, session: str, run: str, n: int) -> float:

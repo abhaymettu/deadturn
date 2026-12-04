@@ -66,12 +66,17 @@ LIVENESS_WKINDS = ("command", "subagent", "child", "timer")
 ORPHAN_STATES = TIMER_STATES["orphan"]
 RESEND_STATES = frozenset({NEW, ENDED, WAITING, SUSPECT})
 MARKERS = ("done", "wait", "wait_until", "none")
+# Schema enums and field types (section 2), checked by invalid() (C50a).
+ENUMS = {"source": ("output", "tool", "cpu"), "wkind": ("command", "subagent", "child", "timer"),
+         "pstate": ("busy", "idle", "zombie"), "probe": ("work", "proc")}
+STRINGS = ("run", "ref", "work", "action", "start")
+BOOLS = ("ok", "oom", "vanished")
 
 # Required fields per kind (beyond v, eid, t, kind, and session for everything but tick).
 REQUIRED: dict[str, tuple[str, ...]] = {
     "turn_started": ("run",), "turn_ended": ("run", "marker"), "run_failed": (), "run_queued": ("run",),
-    "turn_refused": ("ref",), "roll": ("run",), "progress": (), "work_started": ("work", "wkind"),
-    "work_ended": ("work",), "proc_seen": ("pid", "start"), "proc_gone": ("pid", "start"), "parent_gone": (),
+    "turn_refused": ("ref",), "roll": ("run",), "progress": ("source",), "work_started": ("work", "wkind"),
+    "work_ended": ("work",), "proc_seen": ("pid", "start", "pstate"), "proc_gone": ("pid", "start"), "parent_gone": (),
     "session_closed": (), "action_result": ("action", "ok"), "probe_failed": ("probe",), "tick": (),
 }
 
@@ -96,6 +101,17 @@ def invalid(ev: Any) -> str | None:
     for k in REQUIRED[ev["kind"]]:
         if k not in ev:
             return f"missing {k}"
+    for k in STRINGS:
+        if k in ev and not isinstance(ev[k], str):
+            return f"{k} must be a string"
+    for k in BOOLS:
+        if k in ev and not isinstance(ev[k], bool):
+            return f"{k} must be true or false"
+    for k, allowed in ENUMS.items():
+        if k in ev and ev[k] not in allowed:
+            return f"bad {k}"
+    if "pid" in ev and (isinstance(ev["pid"], bool) or not isinstance(ev["pid"], int)):
+        return "pid must be an integer"
     if ev["kind"] == "turn_ended":
         if ev["marker"] not in MARKERS:
             return "bad marker"
@@ -640,8 +656,10 @@ def _orthogonal(c: _Ctx, s: Session, ev: dict[str, Any]) -> None:
         c.clear_timer(s, "runaway", wid)
         if removed and not s.work:
             s.w_empty_at = now
-            if s.state == SUSPECT and not c.has_timer(s, "stall"):
+            if s.state == SUSPECT:  # the stall delay restarts when W empties (C34)
+                c.clear_timer(s, "stall")
                 c.set_timer(s, "stall", s.stall_run or "", now + c.p.idle_s)
+            c.clear_timer(s, "stuck")  # and so does the stuck delay (C30, DESIGN 14.1)
             _arm_stuck(c, s)
             _arm_hung(c, s)
         _resend_check(c, s)

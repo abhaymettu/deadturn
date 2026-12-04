@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Hand mutants M1 to M54 (DESIGN 13). Each breaks one claimed property; the claim tests named must fail on it.
+"""Hand mutants M1 to M62 (DESIGN 13). Each breaks one claimed property; the claim tests named must fail on it.
 
 usage: python3 tests/mutate.py [--workers N] [--only M7]
 The unmutated suite must pass first. Each mutant runs in its own copy of src/ and tests/, and is killed when its
@@ -19,7 +19,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 M, C, S = "core/machine.py", "core/classify.py", "store.py"
-CF, CLI, PR = "config.py", "cli.py", "adapters/proc.py"
+CF, CLI, PR, CN, JL = "config.py", "cli.py", "adapters/proc.py", "core/canon.py", "adapters/jsonl.py"
 
 
 def k(*ids: str) -> str:
@@ -76,7 +76,7 @@ MUTANTS = [
     ("M16", "liveness ignores child work", [(M, 'LIVENESS_WKINDS = ("command", "subagent", "child", "timer")',
                                              'LIVENESS_WKINDS = ("command", "subagent", "timer")')], k("C39")),
     ("M17", "W emptying does not re-arm the stall timer",
-     [(M, 'if s.state == SUSPECT and not c.has_timer(s, "stall"):', "if False:")], k("C34")),
+     [(M, 'if s.state == SUSPECT:  # the stall delay restarts when W empties (C34)', "if False:")], k("C34")),
     ("M18", "probe_failed ignored", [(M, "            s.probe_unknown = True", "            pass")], k("C35")),
     ("M19", "auto-continue streak check removed",
      [(M, "if (not hour or c.now - max(hour) >= c.p.auto_reset_s) and len(hour)", "if len(hour)")], k("C36")),
@@ -171,6 +171,27 @@ MUTANTS = [
      [(S, "        if acts:  # outbox first", "        self.save(st, r.offset, bad + r.bad, p)\n        if acts:  # outbox first"),
       (S, "        self.save(st, r.offset, bad + r.bad, p)\n        return st, acts",
        "        return st, acts")], k("C46c")),
+    ("M55", "action id joins fields with a bare separator",
+     [(CN, "json.dumps([session, type_, key], ensure_ascii=False).encode()", 'f"{session}|{type_}|{key}".encode()')],
+     k("C6b")),
+    ("M56", "stall delay not restarted when W empties",
+     [(M, '                c.clear_timer(s, "stall")\n                c.set_timer(s, "stall", s.stall_run or "", now + c.p.idle_s)\n',
+       '                if not c.has_timer(s, "stall"):\n'
+       '                    c.set_timer(s, "stall", s.stall_run or "", now + c.p.idle_s)\n')], k("C34")),
+    ("M57", "stuck delay not restarted when W empties",
+     [(M, '            c.clear_timer(s, "stuck")  # and so does the stuck delay (C30, DESIGN 14.1)\n', "")], k("C30")),
+    ("M58", "existing log not probed for appends",
+     [(S, '                    os.close(os.open(os.path.join(self.path, name), os.O_WRONLY | os.O_APPEND))',
+       "                    pass")], k("C49")),
+    ("M59", "workdir symlink not resolved",
+     [(PR, 'root = os.path.realpath(os.path.expanduser(s["workdir"]))', 'root = s["workdir"]')], k("C53")),
+    ("M60", "a scan that reads no cwd is silent",
+     [(PR, "        if pids and not out and denied is not None:\n            raise denied", "        if False:\n            raise denied")],
+     k("C53")),
+    ("M61", "truncated jsonl source keeps its offset",
+     [(JL, 'if not isinstance(off, int) or off > st.st_size or cur.get("ino", ino) != ino:', "if not isinstance(off, int):")],
+     k("C50f")),
+    ("M62", "schema enums unchecked", [(M, "        if k in ev and ev[k] not in allowed:", "        if False:")], k("C50a")),
 ]
 
 
