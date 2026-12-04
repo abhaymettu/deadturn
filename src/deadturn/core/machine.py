@@ -399,7 +399,8 @@ def _death(c: _Ctx, s: Session, run: str, cls: str, retryable: bool, error: str)
     if b.state == B_CLOSED:
         if len(b.attempts) >= c.p.max_retries:
             b.state, b.opened_at = B_OPEN, c.now
-            c.notify(s, "breaker_open", run, "act", f"{cls} death; {len(b.attempts)} retries in "
+            n = len(b.attempts)
+            c.notify(s, "breaker_open", run, "act", f"{cls} death after {n} retr{'y' if n == 1 else 'ies'} in "
                      f"{int(c.p.window_s)} s: breaker open. {error[:200]}")
             _escalate(c, s, run)
             return
