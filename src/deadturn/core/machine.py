@@ -67,9 +67,10 @@ ORPHAN_STATES = TIMER_STATES["orphan"]
 RESEND_STATES = frozenset({NEW, ENDED, WAITING, SUSPECT})
 MARKERS = ("done", "wait", "wait_until", "none")
 # Schema enums and field types (section 2), checked by invalid() (C50a).
-ENUMS = {"source": ("output", "tool", "cpu"), "wkind": ("command", "subagent", "child", "timer"),
+ENUMS = {"reason_refused": ("busy",), "source": ("output", "tool", "cpu"), "wkind": ("command", "subagent", "child", "timer"),
          "pstate": ("busy", "idle", "zombie"), "probe": ("work", "proc")}
-STRINGS = ("run", "ref", "work", "action", "start")
+STRINGS = ("run", "ref", "work", "action", "start", "cmd")
+MAX_T = 2.0 ** 53  # beyond this an integer time has no exact float (C5a)
 BOOLS = ("ok", "oom", "vanished")
 
 # Required fields per kind (beyond v, eid, t, kind, and session for everything but tick).
@@ -94,8 +95,15 @@ def invalid(ev: Any) -> str | None:
         return "unknown kind"
     if not isinstance(ev["eid"], str) or isinstance(ev["t"], bool) or not isinstance(ev["t"], (int, float)):
         return "bad eid or t"
-    if ev["t"] != ev["t"] or ev["t"] in (float("inf"), float("-inf")):
+    if ev["t"] != ev["t"] or ev["t"] in (float("inf"), float("-inf")) or abs(ev["t"]) > MAX_T:
         return "bad t"
+    for k, v in ev.items():
+        for x in (k, v):
+            if isinstance(x, str):
+                try:
+                    x.encode("utf-8")
+                except UnicodeEncodeError:
+                    return "invalid unicode"  # a lone surrogate cannot be logged or hashed
     if ev["kind"] != "tick" and not isinstance(ev.get("session"), str):
         return "missing session"
     for k in REQUIRED[ev["kind"]]:
@@ -112,6 +120,14 @@ def invalid(ev: Any) -> str | None:
             return f"bad {k}"
     if "pid" in ev and (isinstance(ev["pid"], bool) or not isinstance(ev["pid"], int)):
         return "pid must be an integer"
+    if "exit" in ev and (isinstance(ev["exit"], bool) or not isinstance(ev["exit"], int)):
+        return "exit must be an integer"
+    if "signal" in ev and (isinstance(ev["signal"], bool) or not isinstance(ev["signal"], (int, str))):
+        return "signal must be an integer or a name"
+    if ev["kind"] == "turn_refused" and ev.get("reason", "busy") not in ENUMS["reason_refused"]:
+        return "bad reason"
+    if ev["kind"] == "work_started" and ev.get("wkind") == "timer" and "due" not in ev:
+        return "timer work without due"
     if ev["kind"] == "turn_ended":
         if ev["marker"] not in MARKERS:
             return "bad marker"
@@ -120,7 +136,8 @@ def invalid(ev: Any) -> str | None:
     if "due" in ev:
         due = ev["due"]
         if isinstance(due, bool) or not isinstance(due, (int, float)) or due != due or due in (float("inf"),
-                                                                                              float("-inf")):
+                                                                                              float("-inf")) \
+                or abs(due) > MAX_T:
             return "bad due"  # C5a: a NaN due would stall every timer
     if ev["kind"] == "run_failed" and "run" not in ev and not ev.get("vanished"):
         return "missing run"
@@ -367,6 +384,14 @@ def _resend_check(c: _Ctx, s: Session) -> list[str]:
     return ids
 
 
+def _resend_recover(c: _Ctx, s: Session) -> None:
+    """Run the resend check; a resend is a recovery action like a retry: RECOVERING with its deadline, and a
+    failed delivery goes to a human (C32)."""
+    ids = _resend_check(c, s)
+    if ids:
+        _recover(c, s, ids, s.run)
+
+
 def _enter_suspect(c: _Ctx, s: Session, reason: str, run: str | None, delay: float | None) -> list[str]:
     """Transition into SUSPECT; returns the resend ids the 6.6 check emitted."""
     _set_state(c, s, SUSPECT)
@@ -567,6 +592,15 @@ def _lifecycle(c: _Ctx, s: Session, ev: dict[str, Any]) -> None:
         _arm_hung(c, s)
     elif kind == "turn_ended":
         run = ev["run"]
+        if s.queued is not None and s.queued[0] == run and s.started_run != run:
+            # C30c: the queued run ended without starting: withdrawn. No turn ended; a live turn or a pending
+            # retry is untouched. A session that was only queued now waits on its human.
+            s.queued = None
+            c.clear_timer(s, "stuck")
+            if s.state == QUEUED:
+                _set_state(c, s, WAITING)
+                _resend_recover(c, s)
+            return
         if s.state == ESCALATED and run == s.escalated_run:
             return
         healthy = s.started_run == run and s.turn_start is not None and now - s.turn_start >= c.p.healthy_s
@@ -576,8 +610,6 @@ def _lifecycle(c: _Ctx, s: Session, ev: dict[str, Any]) -> None:
         if healthy:
             _breaker_success(s)
         s.run = run
-        if s.queued is not None and s.queued[0] == run:
-            s.queued = None  # C30c: the queued run ended without starting (withdrawn)
         s.started_run = None
         s.turn_start = None
         s.pending = None
@@ -589,14 +621,14 @@ def _lifecycle(c: _Ctx, s: Session, ev: dict[str, Any]) -> None:
         marker = ev["marker"]
         if marker == "done":
             _set_state(c, s, ENDED)
-            _resend_check(c, s)
+            _resend_recover(c, s)
         elif marker == "wait":
             _set_state(c, s, WAITING)
-            _resend_check(c, s)
+            _resend_recover(c, s)
         elif marker == "wait_until":
             _set_state(c, s, WAITING)
             c.set_timer(s, "wait_until", run, float(ev["due"]))
-            _resend_check(c, s)
+            _resend_recover(c, s)
         else:
             _enter_suspect(c, s, "idle", run, c.p.idle_s)
     elif kind == "roll":
@@ -662,7 +694,7 @@ def _orthogonal(c: _Ctx, s: Session, ev: dict[str, Any]) -> None:
             c.clear_timer(s, "stuck")  # and so does the stuck delay (C30, DESIGN 14.1)
             _arm_stuck(c, s)
             _arm_hung(c, s)
-        _resend_check(c, s)
+        _resend_recover(c, s)
     elif kind == "progress":
         s.last_progress = now
         if s.state == RUNNING:

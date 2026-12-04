@@ -4,12 +4,12 @@
   "python": "3.14.6",
   "replay": {
     "events": 100000,
-    "events_per_s": 76519,
-    "seconds": 1.307
+    "events_per_s": 68832,
+    "seconds": 1.453
   },
   "scan": {
-    "p50_ms": 34.6,
-    "p99_ms": 62.5,
+    "p50_ms": 38.1,
+    "p99_ms": 80.1,
     "scans": 30,
     "sessions": 50
   },

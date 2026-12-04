@@ -149,7 +149,7 @@ def test_C34_suspect_with_work_waits_then_rearms_after_work_ends():
 def test_C34a_wait_until_with_ref_resends_not_continues():
     r = Run()
     r(started(0, "r1"), ev("turn_refused", 5, ref="m1", reason="busy"))
-    r(ev("work_started", 6, work="w", wkind="timer", label="cron"), ended(10, "r1", "wait_until", due=1000))
+    r(ev("work_started", 6, work="w", wkind="timer", label="cron", due=500), ended(10, "r1", "wait_until", due=1000))
     assert not r.of("resend")
     r(ev("work_ended", 11, work="w"))  # resend check: state WAITING, W empty -> resend here
     assert len(r.of("resend")) == 1
@@ -178,8 +178,8 @@ def test_C34b_escalated_emits_no_wake_until_the_agent_runs_again():
     assert len(r.of("notify", "fail_closed")) == 1  # once per run (r1)
     r(failed(5006, "r2", "401 unauthorized"))
     assert len(r.of("notify", "fail_closed")) == 2
-    r(ended(5010, "r3"))  # a turn end for another run: alive again
-    assert r.s().state == "ENDED" and len(r.of("resend")) == 1
+    r(ended(5010, "r3"))  # a turn end for another run: alive again, and the refused message is resent (C32)
+    assert r.s().state == "RECOVERING" and len(r.of("resend")) == 1
 
 
 def test_C35_unknown_liveness_never_continues():
@@ -366,3 +366,25 @@ def test_C30_the_stuck_delay_restarts_when_work_empties_before_it_fires():
     assert r.s().pending is None
     r(tick(500))
     assert r.s().pending is not None and r.s().pending.cls == "stuck"
+
+
+def test_C30c_a_withdrawn_queued_run_never_ends_the_live_turn():
+    r = Run()
+    r(started(0, "r1"), ev("run_queued", 10, run="q2"), ended(20, "q2", "wait"))
+    assert r.s().state == "RUNNING" and r.s().queued is None
+    r(ev("run_failed", 30, vanished=True), ticks(31, 120, 5))
+    assert [a["run"] for a in r.of("retry")] == ["r1"]
+    # a message queued after a death supersedes its retry (section 5); withdrawing it leaves the session waiting
+    # on its human, with no retry and no stuck death
+    r = Run()
+    r(started(0, "r1"), failed(5, "r1"), ev("run_queued", 6, run="q2"), ended(7, "q2", "wait"), ticks(8, 1000, 5))
+    assert r.s().state == "WAITING" and not r.of("retry")
+
+
+def test_C32_a_resend_is_a_recovery_and_its_failed_delivery_goes_to_a_human():
+    r = Run()
+    r(started(0, "r1"), ev("turn_refused", 1, ref="m1"), ended(10, "r1"))
+    rs = r.of("resend")
+    assert len(rs) == 1 and r.s().state == "RECOVERING"
+    r(ev("action_result", 11, action=rs[0]["id"], ok=False))
+    assert r.s().state == "ESCALATED" and len(r.of("notify", "retry_undelivered")) == 1

@@ -369,3 +369,43 @@ def test_C50f_jsonl_source_truncated_or_replaced_is_read_from_its_start(tmp_path
     os.replace(new, src)
     evs, cur = a.poll(cur)
     assert [e["run"] for e in evs] == [f"m{i}" for i in range(5)]
+
+
+def test_C47_a_cache_from_a_log_differing_only_in_the_middle_is_rebuilt(tmp_path):
+    from deadturn.core import Policy
+    evs = [ev("turn_refused", i, "s", ref=f"m{i:05d}") for i in range(400)]
+    sd = _sd(tmp_path)
+    log.append(sd.events, evs)
+    other = StateDir(str(tmp_path / "o"))
+    log.append(other.events, evs[:200] + [dict(evs[200], ref="x" * 6)] + evs[201:])
+    assert os.path.getsize(other.events) == os.path.getsize(sd.events)
+    other.fold_new(Policy())
+    with open(sd.state, "w") as f:
+        f.write(open(other.state).read())
+    st, off, _ = sd.load(Policy())
+    assert off == 0
+
+
+def test_C46b_a_retry_superseded_by_a_new_turn_is_never_delivered(tmp_path):
+    sd = _sd(tmp_path)
+    got = tmp_path / "got.jsonl"
+    t = time.time()
+    log.append(sd.events, [started(t - 100, "r1", s="d"), failed(t - 90, "r1", s="d"), tick(t - 60)])
+    st, acts, _ = sd.fold_new(Config().policy)
+    assert [a["type"] for a in acts] == ["retry"]
+    log.append(sd.events, [started(t - 30, "r2", s="d")])
+    st, _, _ = sd.fold_new(Config().policy)
+    deliver(sd, ["sh", "-c", f"cat >> {got}"], st=st)
+    assert not got.exists()
+    res = [e for e in log.read_all(sd.events)[0] if e["kind"] == "action_result"]
+    assert len(res) == 1 and not res[0]["ok"] and res[0]["note"].startswith("superseded")
+
+
+def test_C46c_a_valid_outbox_gets_no_blank_line(tmp_path):
+    from deadturn.core import Policy
+    sd = _sd(tmp_path)
+    log.append(sd.events, [started(0, "r1", s="a"), failed(10, "r1", "401 unauthorized", s="a")])
+    sd.fold_new(Policy())
+    log.append(sd.events, [started(0, "r1", s="b"), failed(10, "r1", "401 unauthorized", s="b")])
+    sd.fold_new(Policy())
+    assert "\n\n" not in open(sd.outbox).read()

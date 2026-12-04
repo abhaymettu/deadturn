@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Hand mutants M1 to M62 (DESIGN 13). Each breaks one claimed property; the claim tests named must fail on it.
+"""Hand mutants M1 to M70 (DESIGN 13). Each breaks one claimed property; the claim tests named must fail on it.
 
 usage: python3 tests/mutate.py [--workers N] [--only M7]
 The unmutated suite must pass first. Each mutant runs in its own copy of src/ and tests/, and is killed when its
@@ -123,7 +123,8 @@ MUTANTS = [
     ("M34", "run_queued accepted in ESCALATED", [(M, '    "run_queued": _ALL - {ESCALATED, CLOSED},',
                                                   '    "run_queued": _ALL - {CLOSED},')], k("C34b")),
     ("M35", "turn_ended for the queued run leaves queued set",
-     [(M, "            s.queued = None  # C30c: the queued run ended without starting (withdrawn)\n", "")], k("C30c")),
+     [(M, "        if s.queued is not None and s.queued[0] == run and s.started_run != run:\n",
+       "        if s.queued is not None and s.queued[0] == run and s.started_run != run and False:\n")], k("C30c")),
     ("M36", "timer kinds fire in reverse order",
      [(M, 'TIMER_KINDS = ("backoff", "stuck", "recover", "stall", "wait_until", "hung", "runaway", "orphan", "refused_ttl")',
        'TIMER_KINDS = ("refused_ttl", "orphan", "runaway", "hung", "wait_until", "stall", "recover", "stuck", "backoff")')],
@@ -154,7 +155,7 @@ MUTANTS = [
     ("M46", "a ref refused after its resend is dropped silently",
      [(M, '        if action_id(s.id, "resend", ref) in c.st._emitted.get(s.id, ()):', "        if False:")], k("C32")),
     ("M47", "stale actions run", [(S, "        if age > max_age:", "        if False:")], k("C46b")),
-    ("M48", "torn outbox line left open", [(S, "torn = f.tell() > 0 and", "torn = False and")], k("C46c")),
+    ("M48", "torn outbox line left open", [(S, "                if f.tell() > 0:\n", "                if False:\n")], k("C46c")),
     ("M49", "status folds while a scan holds the lock",
      [(CLI, "            st, _, _ = sd.load(cfg.policy)\n", "            st, _, _ = sd.fold_new(cfg.policy)\n")], k("C50b")),
     ("M50", "unreadable pidfile means vanished",
@@ -192,6 +193,20 @@ MUTANTS = [
      [(JL, 'if not isinstance(off, int) or off > st.st_size or cur.get("ino", ino) != ino:', "if not isinstance(off, int):")],
      k("C50f")),
     ("M62", "schema enums unchecked", [(M, "        if k in ev and ev[k] not in allowed:", "        if False:")], k("C50a")),
+    ("M63", "withdrawal treated as a normal turn end",
+     [(M, "            if s.state == QUEUED:\n                _set_state(c, s, WAITING)\n                _resend_recover(c, s)\n            return\n",
+       "")], k("C30c")),
+    ("M64", "resend is not a recovery", [(M, "    ids = _resend_check(c, s)\n    if ids:\n", "    ids = _resend_check(c, s)\n    if False:\n")],
+     k("C32")),
+    ("M65", "delivery not revalidated against the session",
+     [(S, 'elif st is not None and act["type"] in RECOVERY_TYPES', 'elif False and act["type"] in RECOVERY_TYPES')], k("C46b")),
+    ("M66", "cache check hashes only the head", [(S, "                left = offset\n", "                left = min(offset, 4096)\n")],
+     k("C47")),
+    ("M67", "huge integer times accepted", [(M, ' or abs(ev["t"]) > MAX_T:', ":")], k("C5a")),
+    ("M68", "lone surrogates accepted", [(M, '                    return "invalid unicode"', "                    pass")], k("C5a")),
+    ("M69", "every outbox append starts a new line", [(S, '                    torn = f.read(1) != b"\\n"', "                    torn = True")],
+     k("C46c")),
+    ("M70", "turn_refused reason unchecked", [(M, '        return "bad reason"', "        pass")], k("C50a")),
 ]
 
 
@@ -210,7 +225,7 @@ def copy_tree(dst: str) -> None:
     for d in ("src", "tests", "scripts", "docs"):
         shutil.copytree(os.path.join(ROOT, d), os.path.join(dst, d),
                         ignore=shutil.ignore_patterns("__pycache__", "*.egg-info"))
-    for f in ("pyproject.toml", "DESIGN.md"):
+    for f in ("pyproject.toml", "DESIGN.md", "README.md"):
         shutil.copy(os.path.join(ROOT, f), dst)
 
 

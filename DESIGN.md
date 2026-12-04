@@ -142,7 +142,7 @@ Event dedupe is per session by `eid`. A `tick` carries no `session` and is never
 
 Every transition into `ESCALATED` records `escalated_run` (the run that caused it, if any) and clears `queued`, any pending retry and the stuck timer; `run_queued` is ignored there. Only evidence that the agent ran again leaves `ESCALATED`: a `turn_started`, or a `turn_ended` for a run other than `escalated_run` (then the turn-end rows apply as usual, since the session is demonstrably alive). A late `turn_ended` for `escalated_run` itself changes nothing. Nothing else in `ESCALATED` schedules a `retry`, `continue` or `resend`.
 
-A `turn_ended` whose run was never seen to start (the adapter attached mid-turn) is applied, but that turn is never a healthy run. Every `turn_ended` row also clears `queued` when its run is the queued run: a queued message withdrawn before it starts is reported by its adapter as a `turn_ended` `wait` for that run. `left_running_at` is the `now` at which the session last left `RUNNING`; a message queued behind a live turn is therefore judged stuck only `stuck_s` after that turn ends. In `CLOSED` every event is ignored except `proc_seen` and `proc_gone` (7.5).
+A `turn_ended` whose run was never seen to start (the adapter attached mid-turn) is applied, but that turn is never a healthy run. A `turn_ended` for the queued run that was never seen to start is a withdrawal, not a turn end: it clears `queued` and the stuck timer, moves `QUEUED` to `WAITING` (the human withdrew the message), and in any other state changes nothing, so a live turn or a pending retry is untouched. An adapter reports a queued message withdrawn before it starts as a `turn_ended` `wait` for that run. `left_running_at` is the `now` at which the session last left `RUNNING`; a message queued behind a live turn is therefore judged stuck only `stuck_s` after that turn ends. In `CLOSED` every event is ignored except `proc_seen` and `proc_gone` (7.5).
 
 Every (state, event kind) pair not in the table leaves the **lifecycle state** unchanged. The remaining event kinds never change lifecycle state directly; each has one handler for orthogonal fields, and those handlers are the only other code that may emit actions:
 
@@ -204,7 +204,7 @@ Separate from the breaker, with its own threshold sized for a wave, not for one 
 
 ### 6.6 Refused is not dead
 
-`turn_refused` never changes lifecycle state and never touches the breaker. The `ref` joins `R`; `turn_refused` itself never runs the resend check (a refusal while `W` looks empty means the adapter cannot see the work, and resending at once would be refused again). The resend check runs on `work_ended` and on every lifecycle transition into `ENDED`, `WAITING` or `SUSPECT`: if `W` is then empty and the state is one of `NEW`, `ENDED`, `WAITING`, `SUSPECT`, each `ref` in `R` produces one `resend` and leaves `R`. A ref no check ever releases is dropped at `refused_ttl_s` with its `notify`. In `QUEUED`, `RUNNING`, `BACKOFF`, `RECOVERING` and `ESCALATED` the refs wait (a dead or escalated session gets no message but its retry); `session_closed` clears `R`. A `ref` older than `refused_ttl_s` (21,600) leaves `R` with `notify` `refused_expired`, level `info`.
+`turn_refused` never changes lifecycle state and never touches the breaker. The `ref` joins `R`; `turn_refused` itself never runs the resend check (a refusal while `W` looks empty means the adapter cannot see the work, and resending at once would be refused again). The resend check runs on `work_ended` and on every lifecycle transition into `ENDED`, `WAITING` or `SUSPECT`: if `W` is then empty and the state is one of `NEW`, `ENDED`, `WAITING`, `SUSPECT`, each `ref` in `R` produces one `resend` and leaves `R`, and the session enters `RECOVERING` with the `recover_s` deadline, as for a retry: a failed delivery is `retry_undelivered`, silence is `no_restart`. A ref no check ever releases is dropped at `refused_ttl_s` with its `notify`. In `QUEUED`, `RUNNING`, `BACKOFF`, `RECOVERING` and `ESCALATED` the refs wait (a dead or escalated session gets no message but its retry); `session_closed` clears `R`. A `ref` older than `refused_ttl_s` (21,600) leaves `R` with `notify` `refused_expired`, level `info`.
 
 ## 7. Stalls and liveness
 
@@ -263,7 +263,7 @@ Lives outside the core distribution, registered through the `deadturn.adapters` 
 
 - Opens the database read-only (`file:...?mode=ro`, `uri=True`), with a 2 s busy timeout.
 - **Schema guard.** Checks the projection tables and columns it reads (runs, turn items, provider threads, subagents, scheduled tasks); any missing: one log line, no events, exit 0.
-- Runs: diffing the newest run per thread between polls gives `run_queued`, `turn_started`, `turn_ended` (marker rule on the final assistant message), `run_failed` (whole error text from the last error turn item). A failed run whose error text says the runtime still runs background work becomes `turn_refused` instead. A run interrupted or cancelled after it started ends as `turn_ended` `wait` (a human stopped it); one withdrawn before it started ends as `turn_ended` `wait` for that run, which clears `queued` (C30c).
+- Runs: the first poll of a thread reads its newest run and every older unfinished one; later polls follow every run from the oldest unfinished one. Turn-item updates on a running run give `progress` `output`. Diffing runs between polls gives `run_queued`, `turn_started`, `turn_ended` (marker rule on the final assistant message), `run_failed` (whole error text from the last error turn item). A failed run whose error text says the runtime still runs background work becomes `turn_refused` instead. A run interrupted or cancelled after it started ends as `turn_ended` `wait` (a human stopped it); one withdrawn before it started ends as `turn_ended` `wait` for that run, which clears `queued` (C30c).
 - Work: `pendingBackgroundTasks`, running subagent rows (younger than 3 h), running child threads and enabled scheduled tasks diff into `work_started` / `work_ended`.
 - Executor template: `t3 thread send <session> -` (message on stdin) for `retry`, `continue` and `resend`; `notify` to a configured coordinator thread.
 
@@ -324,7 +324,7 @@ Core purity and replay
 - **C3** Folding a log in one pass and folding it in N chunks with `state.json` saved and reloaded between chunks yields identical state and actions.
 - **C4** A duplicate `eid` for the same session is a no-op: no state change, no action.
 - **C5** `now` never goes backwards: an event with `t` below the current `now` is folded with `now` unchanged.
-- **C5a** An event whose `t` or `due` is not a finite number is invalid and never folded, so no timer of any session is stalled by it.
+- **C5a** An event whose `t` or `due` is not a finite number, or is an integer beyond 2^53, or that carries a string with a lone surrogate, is invalid and never folded, so no timer of any session is stalled and no scan crashes on it.
 - **C6** Every (lifecycle state, event kind) pair not in the section 5 lifecycle table leaves the lifecycle state unchanged, and only the handler named in the orthogonal-events table may change other fields or emit; a test enumerates all pairs against both tables. In `CLOSED`, only `proc_seen` and `proc_gone` change anything.
 - **C6a** Timers fire in (`due`, `session`, `timer_kind`, `timer_key`) order before the event that advanced `now` is applied: two sessions with equal `due` fire in session order, two timers of one session with equal `due` fire in `timer_kind` then key order, and an event at `t` never sees a timer due before `t` unfired. Folding with `state.json` reloaded between two equal-`due` orphan timers emits them in the same order as one pass.
 - **C6b** Every emitted action's `id` follows the section 4 key table; two different causes never share an `id` (two `no_restart` alerts after two separate `resend` recoveries in one turn included), and one cause re-derived after a reload yields the same `id`; a `|` inside a session or run name never makes two causes share one.
@@ -362,11 +362,11 @@ Breaker, storm guard, backoff
 Stuck and refused
 
 - **C30** A `run_queued` with no `turn_started` for `stuck_s`, while `W` is empty, is a death of class `stuck`, retryable, fast backoff. A message queued while a turn runs is judged stuck only `stuck_s` after that turn ends, and one queued while work is awaited only `stuck_s` after `W` empties, even when its first deadline was already armed.
-- **C30c** A `turn_ended` or `run_failed` for the queued run clears `queued`: a queued run withdrawn before it starts never yields a `stuck` death, a queued run that fails is one death, and a `turn_ended` for another run leaves the queued message under C30.
+- **C30c** A `turn_ended` for the queued run that never started is a withdrawal: it clears `queued`, moves `QUEUED` to `WAITING`, and leaves a running turn or a pending retry untouched; a `run_failed` for the queued run clears `queued` too, so it is one death; a `turn_ended` for another run leaves the queued message under C30.
 - **C30b** When the stuck timer fires it clears `queued`: across 100 later ticks the session yields exactly one `stuck` death and at most one retry for it.
 - **C30a** A `turn_ended` with no prior `turn_started` for that run moves the session out of `NEW` per the table and never counts as a healthy run.
 - **C31** `turn_refused` never changes lifecycle state or breaker state.
-- **C32** A refused `ref` is resent exactly once: on the first `work_ended` or transition into `ENDED`, `WAITING` or `SUSPECT` after which `W` is empty and the state is `NEW`, `ENDED`, `WAITING` or `SUSPECT`; never by the `turn_refused` event itself, never while `BACKOFF`, `RECOVERING`, `ESCALATED`, never after `session_closed`. Sequence `turn_started`, `turn_refused`, `turn_ended done` resends at the `turn_ended`.
+- **C32** A refused `ref` is resent exactly once: on the first `work_ended` or transition into `ENDED`, `WAITING` or `SUSPECT` after which `W` is empty and the state is `NEW`, `ENDED`, `WAITING` or `SUSPECT`; never by the `turn_refused` event itself, never while `BACKOFF`, `RECOVERING`, `ESCALATED`, never after `session_closed`. Sequence `turn_started`, `turn_refused`, `turn_ended done` resends at the `turn_ended`. Every resend puts the session in `RECOVERING`; a failed delivery of it escalates with `retry_undelivered`.
 - **C33** A refused `ref` older than `refused_ttl_s` is dropped with one `notify` `refused_expired`.
 
 Stalls and liveness
@@ -390,13 +390,13 @@ Adapters and I/O
 
 - **C46** Eight parallel `deliver()` workers, bypassing `scan.lock`, over one outbox run each action's command exactly once (`O_EXCL` claim).
 - **C46a** A second `scan` started while one holds `scan.lock` exits 0 without polling or delivering.
-- **C46b** An outbox action emitted more than `[exec] max_age_s` (600) before delivery is claimed and recorded as a failed `action_result`, never run; after a policy edit the log already folded is refolded without emitting, so neither a newly set `[exec]` nor a policy edit sends old decisions.
-- **C46c** New actions reach the outbox before the fold cache is saved, and an outbox whose last line is torn is closed off before the next append.
-- **C47** A `state.json` that is truncated, invalid JSON or stale against the log (including a cache from another log of the same length) is rebuilt by folding the log and yields the same state as a clean fold.
+- **C46b** An outbox action emitted more than `[exec] max_age_s` (600) before delivery is claimed and recorded as a failed `action_result`, never run; after a policy edit the log already folded is refolded without emitting, so neither a newly set `[exec]` nor a policy edit sends old decisions. A `retry`, `continue` or `resend` whose session has moved on before delivery (its id no longer in that session's recovery) is recorded as failed and never run.
+- **C46c** New actions reach the outbox before the fold cache is saved, and an outbox whose last line is torn is closed off before the next append; a complete outbox gets no blank line.
+- **C47** A `state.json` that is truncated, invalid JSON or stale against the log (including a cache from another log of the same length, whatever bytes differ: the check hashes the whole folded prefix) is rebuilt by folding the log and yields the same state as a clean fold.
 - **C48** A torn final line in `events.jsonl` is skipped and counted, and the fold of the rest is unchanged.
 - **C49** An invalid config (including a bad regex under `[policy]` or `[classifier]`) exits 2 and runs no adapter; an unwritable state directory, or an existing `events.jsonl` or `outbox.jsonl` that cannot be appended to, exits 75.
 - **C50** `deadturn hook claude` and `deadturn hook codex` exit 0 and append exactly one event for each mapped payload from the captured fixtures, and exit 0 appending nothing for an unmapped or malformed payload.
-- **C50a** `deadturn ingest` appends valid lines and rejects (exit 2, nothing appended) a batch containing a line missing `v`, `eid`, `t` or `kind`, or a field outside section 2's enums and types (`source`, `wkind`, `pstate`, `probe`; string ids, integer `pid`, boolean `ok`, `oom`, `vanished`).
+- **C50a** `deadturn ingest` appends valid lines and rejects (exit 2, nothing appended) a batch containing a line missing `v`, `eid`, `t` or `kind`, or a field outside section 2's enums and types (`source`, `wkind`, `pstate`, `probe`; string ids, integer `pid`, boolean `ok`, `oom`, `vanished`). Also checked: `turn_refused` `reason` is `busy`, `exit` an integer, `signal` an integer or a name, `cmd` a string, and `timer` work carries `due`.
 - **C50b** `deadturn status` prints one line per session with state, breaker state, `W` size and next timer, from a fixture log; while a scan holds `scan.lock` it reads the saved cache and writes nothing.
 - **C50c** `deadturn replay LOG --diff P2` prints exactly the actions present under one policy and not the other; identical policies print nothing.
 - **C50d** An `exec.command` that sleeps past 30 s is killed, and its action gets `action_result` `ok = false`.
@@ -409,6 +409,8 @@ Adapters and I/O
 - **C55** `t3` adapter: a fixture missing a required table yields no events, one log line and exit 0.
 
 ## 13. Red-first test plan and mutation plan
+
+The mutant table below is the design-time plan. Mutants added from review findings (M36 onward) are listed with the claims that kill them in `tests/mutate.py` and `docs/CLAIMS.md`.
 
 Order (build slices, each red first):
 

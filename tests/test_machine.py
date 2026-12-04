@@ -235,3 +235,20 @@ def test_C50a_schema_enums_and_types_are_validated():
            ev("action_result", 0, action="a", ok="yes"), failed(0, "r", oom="true"), started(0, 7),
            ev("work_ended", 0, work=["w"])]
     assert all(invalid(e) is not None for e in bad), [e for e in bad if invalid(e) is None]
+
+
+def test_C5a_times_beyond_float_range_and_bad_unicode_are_invalid():
+    from deadturn.core import invalid
+    assert invalid(started(10 ** 400, "r1")) is not None
+    assert invalid(ended(0, "r1", "wait_until", due=10 ** 400)) is not None
+    assert invalid(started(0, "\ud800")) is not None
+    assert invalid(ev("turn_ended", 0, "\udfff", run="r", marker="done")) is not None
+    assert invalid(started(1_700_000_000, "r1")) is None
+
+
+def test_C50a_more_schema_fields_are_validated():
+    from deadturn.core import invalid
+    assert invalid(ev("turn_refused", 0, ref="m", reason="busy")) is None
+    for bad in (ev("turn_refused", 0, ref="m", reason="nope"), failed(0, "r", exit="1"), failed(0, "r", signal=9.5),
+                ev("work_started", 0, work="t", wkind="timer"), ev("proc_seen", 0, pid=1, start="1", pstate="idle", cmd=3)):
+        assert invalid(bad) is not None, bad

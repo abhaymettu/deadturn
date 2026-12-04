@@ -18,7 +18,8 @@ from .core import Policy, State, dumps, fold
 
 EXEC_TIMEOUT_S = 30.0
 MAX_AGE_S = 600.0  # [exec] max_age_s: an older action is recorded failed, never run (C46b)
-EDGE = 4096  # bytes of the log head and of the tail before the offset that a cache must match (C47)
+CHUNK = 1 << 20
+RECOVERY_TYPES = ("retry", "continue", "resend")
 
 
 class StateDirError(Exception):
@@ -74,16 +75,21 @@ class StateDir:
 
     # ---- fold cache ----
     def _tail(self, offset: int) -> str:
-        """Hash of the log's first EDGE bytes and the EDGE bytes before `offset`: a cache from another log of
-        the same length, or a rewritten one, fails this check."""
+        """sha256 of the whole log prefix the cache covers: any other log, or a rewritten one, fails this check
+        (C47). One sequential read per scan, far cheaper than the fold it saves."""
+        h = hashlib.sha256()
         try:
             with open(self.events, "rb") as f:
-                head = f.read(min(EDGE, offset))
-                f.seek(max(0, offset - EDGE))
-                tail = f.read(offset - max(0, offset - EDGE))
+                left = offset
+                while left > 0:
+                    chunk = f.read(min(CHUNK, left))
+                    if not chunk:
+                        break
+                    h.update(chunk)
+                    left -= len(chunk)
         except FileNotFoundError:
             return ""
-        return hashlib.sha256(head + b"|" + tail).hexdigest()[:16]
+        return h.hexdigest()[:16]
 
     def load(self, p: Policy) -> tuple[State, int, int]:
         """(state, offset, bad lines). A missing, unparsable or stale cache is rebuilt from the log (C47)."""
@@ -123,7 +129,10 @@ class StateDir:
         if acts:  # outbox first: a crash before the cache save refolds and re-appends, and claims dedupe (C46c)
             with open(self.outbox, "a+b") as f:
                 f.seek(0, os.SEEK_END)
-                torn = f.tell() > 0 and (f.seek(-1, os.SEEK_END) or f.read(1)) != b"\n"
+                torn = False
+                if f.tell() > 0:
+                    f.seek(-1, os.SEEK_END)
+                    torn = f.read(1) != b"\n"
                 f.write((b"\n" if torn else b"") + "".join(dumps(a) + "\n" for a in acts).encode())
         self.save(st, r.offset, bad + r.bad, p)
         return st, acts, bad + r.bad + r.torn
@@ -171,10 +180,13 @@ def run_exec(command: list[str], payload: str, timeout: float) -> tuple[bool, st
 
 
 def deliver(sd: StateDir, command: list[str] | None, templates: dict[str, str] | None = None,
-            timeout: float = EXEC_TIMEOUT_S, clock: Any = time.time, max_age: float = MAX_AGE_S) -> int:
+            timeout: float = EXEC_TIMEOUT_S, clock: Any = time.time, max_age: float = MAX_AGE_S,
+            st: State | None = None) -> int:
     """Run the exec command once per outbox action: only the creator of claims/<id> (O_CREAT|O_EXCL) runs it.
     An action emitted more than `max_age` s ago (a backlog from before [exec] was set, or history refolded under
-    an edited policy) is claimed and recorded as failed without running (C46b)."""
+    an edited policy) is claimed and recorded as failed without running (C46b). With `st`, the folded state, a
+    retry, continue or resend runs only while its session still awaits it (its id in that session's recovery);
+    one the session has moved past is recorded as failed, so it never races a live turn."""
     if not command:
         return 0
     try:
@@ -197,8 +209,11 @@ def deliver(sd: StateDir, command: list[str] | None, templates: dict[str, str] |
             continue
         os.close(fd)
         age = float(clock()) - float(act.get("t", 0.0))
+        sess = st.sessions.get(act["session"]) if st is not None else None
         if age > max_age:
             ok, note = False, f"stale: emitted {int(age)} s ago, past max_age_s {int(max_age)}; not run"
+        elif st is not None and act["type"] in RECOVERY_TYPES and (sess is None or act["id"] not in sess.recovery):
+            ok, note = False, "superseded: the session moved on before delivery; not run"
         else:
             ok, note = run_exec(command, dumps(render(act, templates or {})) + "\n", timeout)
             ran += 1
