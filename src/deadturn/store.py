@@ -1,0 +1,197 @@
+"""State directory, fold cache, outbox and at-most-once delivery. The only writer of the log besides the shims."""
+
+from __future__ import annotations
+
+import fcntl
+import hashlib
+import json
+import os
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+from typing import Any
+
+from . import log
+from .core import Policy, State, dumps, fold
+
+EXEC_TIMEOUT_S = 30.0
+
+
+class StateDirError(Exception):
+    pass
+
+
+def default_dir() -> str:
+    base = os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state")
+    return os.path.join(base, "deadturn")
+
+
+def write_atomic(path: str, text: str) -> None:
+    d = os.path.dirname(path) or "."
+    fd, tmp = tempfile.mkstemp(dir=d, prefix=".tmp-")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def policy_hash(p: Policy) -> str:
+    return hashlib.sha256(dumps(p.to_dict()).encode()).hexdigest()[:16]
+
+
+class StateDir:
+    def __init__(self, path: str | None = None) -> None:
+        self.path = path or os.environ.get("DEADTURN_STATE_DIR") or default_dir()
+        try:
+            for sub in ("", "claims", "cursors", "hooks"):
+                os.makedirs(os.path.join(self.path, sub), exist_ok=True)
+            probe = os.path.join(self.path, ".write-probe")
+            with open(probe, "w") as f:
+                f.write("ok")
+            os.unlink(probe)
+        except OSError as e:
+            raise StateDirError(f"state directory {self.path} is not writable: {e.strerror}") from None
+        self.events = os.path.join(self.path, "events.jsonl")
+        self.state = os.path.join(self.path, "state.json")
+        self.outbox = os.path.join(self.path, "outbox.jsonl")
+        self.claims = os.path.join(self.path, "claims")
+        self.cursors = os.path.join(self.path, "cursors")
+        self.lock = os.path.join(self.path, "scan.lock")
+
+    # ---- fold cache ----
+    def _tail(self, offset: int) -> str:
+        try:
+            with open(self.events, "rb") as f:
+                f.seek(max(0, offset - 64))
+                return hashlib.sha256(f.read(offset - max(0, offset - 64))).hexdigest()[:16]
+        except FileNotFoundError:
+            return ""
+
+    def load(self, p: Policy) -> tuple[State, int, int]:
+        """(state, offset, bad lines). A missing, unparsable or stale cache is rebuilt from the log (C47)."""
+        try:
+            size = os.path.getsize(self.events)
+        except FileNotFoundError:
+            size = 0
+        try:
+            with open(self.state, encoding="utf-8") as f:
+                d = json.load(f)
+            off = d["offset"]
+            if not (isinstance(off, int) and 0 <= off <= size and d["policy"] == policy_hash(p)
+                    and d["tail"] == self._tail(off)):
+                raise ValueError("stale")
+            return State.from_dict(d["state"]), off, int(d["bad"])
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            return State(), 0, 0
+
+    def save(self, st: State, offset: int, bad: int, p: Policy) -> None:
+        write_atomic(self.state, json.dumps({"offset": offset, "tail": self._tail(offset), "bad": bad,
+                                             "policy": policy_hash(p), "state": st.to_dict()},
+                                            sort_keys=True, separators=(",", ":")))
+
+    def fold_new(self, p: Policy) -> tuple[State, list[dict[str, Any]], int]:
+        """Fold events past the cached offset; append new actions to the outbox. Returns (state, new actions, bad)."""
+        st, off, bad = self.load(p)
+        r = log.Reader(self.events, off)
+        st, acts = fold(r, p, st)
+        self.save(st, r.offset, bad + r.bad, p)
+        if acts:
+            with open(self.outbox, "a", encoding="utf-8") as f:
+                f.write("".join(dumps(a) + "\n" for a in acts))
+        return st, acts, bad + r.bad + r.torn
+
+    # ---- cursors ----
+    def cursor(self, name: str) -> Any:
+        try:
+            with open(os.path.join(self.cursors, name), encoding="utf-8") as f:
+                return json.load(f)
+        except (OSError, ValueError):
+            return None
+
+    def save_cursor(self, name: str, cur: Any) -> None:
+        write_atomic(os.path.join(self.cursors, name), json.dumps(cur, sort_keys=True))
+
+
+def render(action: dict[str, Any], templates: dict[str, str]) -> dict[str, Any]:
+    tpl = templates.get(action["type"])
+    if not tpl:
+        return action
+    try:
+        msg = tpl.format_map({k: v for k, v in action.items()})
+    except (KeyError, ValueError, IndexError):
+        msg = tpl
+    return dict(action, message=msg)
+
+
+def run_exec(command: list[str], payload: str, timeout: float) -> tuple[bool, str]:
+    try:
+        proc = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                start_new_session=True)
+    except OSError as e:
+        return False, f"exec failed: {e.strerror}"
+    try:
+        out, err = proc.communicate(payload.encode(), timeout=timeout)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except OSError:
+            pass
+        proc.communicate()
+        return False, f"timed out after {int(timeout)} s"
+    note = (err or out or b"").decode(errors="replace").strip().splitlines()
+    return proc.returncode == 0, (f"exit {proc.returncode}" + (f": {note[-1][:200]}" if note else ""))
+
+
+def deliver(sd: StateDir, command: list[str] | None, templates: dict[str, str] | None = None,
+            timeout: float = EXEC_TIMEOUT_S, clock: Any = time.time) -> int:
+    """Run the exec command once per outbox action: only the creator of claims/<id> (O_CREAT|O_EXCL) runs it."""
+    if not command:
+        return 0
+    try:
+        with open(sd.outbox, encoding="utf-8") as f:
+            lines = f.readlines()
+    except FileNotFoundError:
+        return 0
+    ran = 0
+    for line in lines:
+        if not line.endswith("\n"):
+            continue
+        try:
+            act = json.loads(line)
+        except ValueError:
+            continue
+        claim = os.path.join(sd.claims, act["id"])
+        if os.path.exists(claim):
+            continue
+        try:
+            fd = os.open(claim, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
+        except FileExistsError:
+            continue
+        os.close(fd)
+        ok, note = run_exec(command, dumps(render(act, templates or {})) + "\n", timeout)
+        ran += 1
+        log.append(sd.events, [{"v": 1, "eid": f"result|{act['id']}", "t": clock(), "kind": "action_result",
+                                "session": act["session"], "action": act["id"], "ok": ok, "note": note}])
+    return ran
+
+
+def try_lock(path: str) -> int | None:
+    fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o644)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        os.close(fd)
+        return None
+    return fd
+
+
+def warn(msg: str) -> None:
+    print(f"deadturn: {msg}", file=sys.stderr)
