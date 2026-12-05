@@ -32,7 +32,7 @@ def tests_by_claim():
 def mutants_by_claim():
     from mutate import MUTANTS
     out = {}
-    for mid, _desc, _edits, selector in MUTANTS:
+    for mid, _desc, _edits, selector, *_platform in MUTANTS:
         for cid in re.findall(r"(C\d+[a-z]?)_", selector):
             out.setdefault(cid, []).append(mid)
     return out

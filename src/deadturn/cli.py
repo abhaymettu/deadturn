@@ -12,7 +12,7 @@ from typing import Any
 from . import __version__, log
 from .adapters import load as load_adapters
 from .config import Config, ConfigError, load as load_config
-from .core import STATES, Policy, State, dumps, fold, invalid
+from .core import STATES, Policy, State, dumps, fold, invalid, scrub, shallow
 from .store import StateDir, StateDirError, deliver, try_lock, warn
 
 EXIT_CONFIG, EXIT_STATE = 2, 75
@@ -40,11 +40,17 @@ def scan_once(cfg: Config, sd: StateDir, out: Any = sys.stdout, clock: Any = tim
                 warn(f"adapter {a.name}: {type(e).__name__}: {e}")
         t = float(clock())
         log.append(sd.events, [{"v": 1, "eid": f"tick|{t!r}", "t": t, "kind": "tick"}])
-        _, acts, bad = sd.fold_new(cfg.policy)
-        for a in acts:
-            out.write(dumps(a) + "\n")
-        deliver(sd, cfg.exec_command, cfg.templates, clock=clock, max_age=cfg.exec_max_age_s)
-        sd.fold_new(cfg.policy)  # fold the action results now, so status is current
+        st, acts, _ = sd.fold_new(cfg.policy, t)
+        for _ in range(3):  # what the action results decide (retry_undelivered) is printed and sent this scan
+            for a in acts:
+                out.write(dumps(a) + "\n")
+            deliver(sd, cfg.exec_command, cfg.templates, clock=clock, max_age=cfg.exec_max_age_s, st=st)
+            st, acts, _ = sd.fold_new(cfg.policy, t)  # fold the action results now, so status is current
+            if not acts:
+                break
+        else:
+            for a in acts:  # queued for the next scan's delivery; printed now
+                out.write(dumps(a) + "\n")
         return 0
     finally:
         os.close(fd)
@@ -71,9 +77,13 @@ def cmd_ingest(args: argparse.Namespace) -> int:
             continue
         try:
             ev = json.loads(line)
-        except ValueError:
+        except (ValueError, RecursionError):
             warn(f"line {n}: not JSON; nothing appended")
             return EXIT_CONFIG
+        if not shallow(ev):
+            warn(f"line {n}: nested too deep; nothing appended")
+            return EXIT_CONFIG
+        ev = scrub(ev)
         why = invalid(ev)
         if why is not None:
             warn(f"line {n}: {why}; nothing appended")
@@ -142,7 +152,7 @@ def cmd_status(args: argparse.Namespace) -> int:
     else:
         fd = try_lock(sd.lock)
         if fd is None:  # a scan is writing: show the cache it last saved, write nothing (C50b)
-            st, _, _ = sd.load(cfg.policy)
+            st, _, _ = sd.load(cfg.policy, any_policy=True)
         else:
             try:
                 st, _, _ = sd.fold_new(cfg.policy)

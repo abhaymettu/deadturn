@@ -113,8 +113,12 @@ def parse(d: dict[str, Any]) -> Config:
         cfg.exec_command = cmd
     if "max_age_s" in ex:
         v = ex["max_age_s"]
-        if isinstance(v, bool) or not isinstance(v, (int, float)) or not v > 0:
-            raise ConfigError("[exec] max_age_s must be a positive number")
+        try:
+            ok = not isinstance(v, bool) and isinstance(v, (int, float)) and 0 < float(v) < float("inf")
+        except OverflowError:
+            ok = False
+        if not ok:
+            raise ConfigError("[exec] max_age_s must be a positive finite number")
         cfg.exec_max_age_s = float(v)
     for k in ("retry", "continue", "resend", "notify"):
         if f"{k}_text" in ex:

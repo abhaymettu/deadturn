@@ -33,7 +33,18 @@ RETRYABLE: tuple[tuple[str, str], ...] = (
 )
 EXIT_CLASS = {137: "oom", 143: "restart"}
 SIGNAL_CLASS = {9: "oom", 15: "restart"}
+SIGNAL_NAMES = {"KILL": 9, "TERM": 15}
 SLOW = ("rate_limit", "provider")
+
+
+def _finite(x: Any) -> bool:
+    """A non-negative number a float holds: not a bool, NaN, infinity or an integer past the float range (C49)."""
+    if not isinstance(x, (int, float)) or isinstance(x, bool):
+        return False
+    try:
+        return 0 <= float(x) < float("inf")
+    except OverflowError:
+        return False
 
 
 @dataclass(frozen=True)
@@ -74,8 +85,8 @@ class Policy:
                 if not isinstance(v, (list, tuple)):
                     raise ValueError(f"{k} must be a list")
                 if k.endswith("_steps"):
-                    if not v or not all(isinstance(x, (int, float)) and not isinstance(x, bool) and x >= 0 for x in v):
-                        raise ValueError(f"{k} must be a non-empty list of non-negative numbers")
+                    if not v or not all(_finite(x) for x in v):
+                        raise ValueError(f"{k} must be a non-empty list of finite non-negative numbers")
                     out[k] = tuple(float(x) for x in v)
                 else:
                     rules = []
@@ -93,8 +104,8 @@ class Policy:
                     raise ValueError(f"{k} must be a non-negative integer")
                 out[k] = v
             else:
-                if not isinstance(v, (int, float)) or isinstance(v, bool) or v < 0:
-                    raise ValueError(f"{k} must be a non-negative number")
+                if not _finite(v):
+                    raise ValueError(f"{k} must be a finite non-negative number")  # NaN would stop every timer
                 out[k] = float(v)
         return replace(cls(), **out)
 

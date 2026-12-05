@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from .policy import EXIT_CLASS, SIGNAL_CLASS, Policy
+from .policy import EXIT_CLASS, SIGNAL_CLASS, SIGNAL_NAMES, Policy
 
 _CACHE: dict[str, "re.Pattern[str]"] = {}
 
@@ -16,10 +16,13 @@ def _rx(pattern: str) -> "re.Pattern[str]":
     return rx
 
 
-def classify(error: str | None, exit: int | None = None, signal: int | None = None, oom: bool | None = None,
+def classify(error: str | None, exit: int | None = None, signal: int | str | None = None, oom: bool | None = None,
              policy: Policy | None = None) -> tuple[str, bool]:
     p = policy or Policy()
     text = error or ""
+    if isinstance(signal, str):  # a name joins its number's class: SIGKILL and KILL are 9
+        name = signal.upper()
+        signal = SIGNAL_NAMES.get(name[3:] if name.startswith("SIG") else name)
     # 1. Structured kernel evidence beats any text.
     if oom is True:
         return "oom", True

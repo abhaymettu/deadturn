@@ -14,7 +14,7 @@ deadturn decides retry, continue or human for coding-agent sessions it does not 
 | `src/deadturn/hooks.py` | Claude Code and Codex payload mappers. |
 | `src/deadturn/adapters/` | `jsonl` (tail a file) and `proc` (pids, cgroup `memory.events`, systemd-oomd journal, CPU, workdir processes). |
 | `src/deadturn/cli.py` | `scan`, `watch`, `ingest`, `hook`, `replay`, `status`. |
-| `tests/mutate.py` | Hand mutants M1 to M35; each must fail the claim tests. |
+| `tests/mutate.py` | Hand mutants M1 to M100; each must fail the claim tests. |
 | `tests/vectors/` | Golden vectors and their expected actions. Regenerate with `make vectors`, never hand-edit. |
 | `scripts/` | `make_vectors.py`, `claims.py` (writes `docs/CLAIMS.md`), `bench.py` (README numbers). |
 
@@ -22,7 +22,7 @@ deadturn decides retry, continue or human for coding-agent sessions it does not 
 
 ```sh
 python -m pip install pytest==8.3.4 -e .
-make verify                    # claim tests plus every mutant, about 1 min
+make verify                    # claim tests plus every mutant, about 3 min
 python scripts/claims.py > docs/CLAIMS.md
 python scripts/bench.py --out benchmarks/<host>.json
 ```

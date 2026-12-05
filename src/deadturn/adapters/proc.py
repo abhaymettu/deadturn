@@ -62,11 +62,16 @@ class LinuxHost:
 
     def cwds(self, pids: list[int]) -> dict[int, str]:
         out = {}
+        denied: OSError | None = None
         for pid in pids:
             try:
                 out[pid] = os.readlink(os.path.join(self.root, str(pid), "cwd"))
-            except OSError:
-                continue
+            except (FileNotFoundError, ProcessLookupError):
+                continue  # exited mid-scan
+            except OSError as e:
+                denied = e  # another user's or a non-dumpable process: outside the scan
+        if pids and not out and denied is not None:
+            raise denied  # no cwd readable at all: the scan saw nothing (probe_failed proc, C53)
         return out
 
     def cgroup(self, pid: int) -> str | None:
@@ -118,6 +123,8 @@ class MacHost:
                 pid = int(line[1:])
             elif line.startswith("n") and pid is not None:
                 out[pid] = line[1:]
+        if not out and r.returncode != 0:
+            raise OSError(f"lsof exit {r.returncode}: no cwd read")  # probe_failed proc (C53)
         return out
 
     def cgroup(self, pid: int) -> str | None:
@@ -267,7 +274,8 @@ class ProcAdapter:
                 nxt["procs"] = prev.get("procs", {})
                 cur[sid] = nxt
                 continue
-            inside = {p for p, d in cwds.items() if _inside(d, s["workdir"])}
+            root = os.path.realpath(os.path.expanduser(s["workdir"]))  # cwds are resolved paths (C53)
+            inside = {p for p, d in cwds.items() if _inside(d, root)}
             # a zombie has no readable cwd: it belongs to the workdir when its parent does
             inside |= {p for p in others if procs[p].state == "Z" and procs[p].ppid in inside}
             seen_prev = prev.get("procs", {})

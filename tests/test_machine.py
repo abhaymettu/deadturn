@@ -211,3 +211,89 @@ def test_C5a_nonfinite_t_or_due_is_invalid_and_never_stalls_timers():
     # a folded stream skips it, and another session's retry still fires
     _, acts = fold([dict(base, due=float("nan")), started(20, "r1", s="b"), failed(30, "r1", s="b"), tick(100)])
     assert [a["type"] for a in acts] == ["retry"]
+
+
+def test_C6b_ids_never_collide_across_sessions_whose_names_contain_the_separator():
+    assert action_id("x|retry", "notify", "fail_closed|1") != action_id("x", "retry", "notify|fail_closed|1")
+    assert action_id("a", "b|c", "d") != action_id("a|b", "c", "d")
+    evs = [ev("run_failed", 0, "x|retry", run="1", error="401 unauthorized"),
+           started(1, "notify|fail_closed", s="x"), failed(2, "notify|fail_closed", s="x"), tick(30)]
+    _, acts = fold(evs)
+    assert sorted(a["type"] for a in acts) == ["notify", "retry"]
+    assert len({a["id"] for a in acts}) == 2
+
+
+def test_C50a_schema_enums_and_types_are_validated():
+    from deadturn.core import invalid
+    good = [ev("progress", 0, source="tool"), ev("work_started", 0, work="w", wkind="child"),
+            ev("proc_seen", 0, pid=3, start="1", cmd="x", pstate="idle"), ev("probe_failed", 0, probe="work"),
+            ev("action_result", 0, action="a", ok=False), failed(0, "r", oom=True)]
+    assert [invalid(e) for e in good] == [None] * len(good)
+    bad = [ev("progress", 0), ev("progress", 0, source="vibes"), ev("work_started", 0, work="w", wkind="job"),
+           ev("proc_seen", 0, pid=3, start="1"), ev("proc_seen", 0, pid=3, start="1", pstate="running"),
+           ev("proc_seen", 0, pid=True, start="1", pstate="idle"), ev("probe_failed", 0, probe="disk"),
+           ev("action_result", 0, action="a", ok="yes"), failed(0, "r", oom="true"), started(0, 7),
+           ev("work_ended", 0, work=["w"])]
+    assert all(invalid(e) is not None for e in bad), [e for e in bad if invalid(e) is None]
+
+
+def test_C5a_times_beyond_float_range_and_bad_unicode_are_invalid():
+    from deadturn.core import invalid
+    assert invalid(started(10 ** 400, "r1")) is not None
+    assert invalid(ended(0, "r1", "wait_until", due=10 ** 400)) is not None
+    assert invalid(started(0, "\ud800")) is not None
+    assert invalid(ev("turn_ended", 0, "\udfff", run="r", marker="done")) is not None
+    assert invalid(started(1_700_000_000, "r1")) is None
+
+
+def test_C50a_more_schema_fields_are_validated():
+    from deadturn.core import invalid
+    assert invalid(ev("turn_refused", 0, ref="m", reason="busy")) is None
+    for bad in (dict(started(0, "r"), v=True), ev("turn_refused", 0, ref="m", reason="nope"), failed(0, "r", exit="1"), failed(0, "r", signal=9.5),
+                ev("work_started", 0, work="t", wkind="timer"), ev("proc_seen", 0, pid=1, start="1", pstate="idle", cmd=3)):
+        assert invalid(bad) is not None, bad
+
+
+def test_C5a_no_field_value_crashes_the_fold_and_a_bad_line_is_skipped():
+    # every field of every kind, set to a value of the wrong shape, is either folded or skipped: never a crash
+    from deadturn.core.machine import REQUIRED
+    weird = ({}, [], [137], None, True, 1.5, -1, 10 ** 400, "x", float("nan"), {"m": "\ud83d"})
+    fields = {"v", "eid", "t", "kind", "session", "run", "marker", "due", "ref", "reason", "source", "work", "wkind",
+              "pid", "start", "pstate", "cmd", "action", "ok", "probe", "error", "exit", "signal", "oom", "vanished",
+              "label", "note"}
+    base = {"run": "r1", "marker": "done", "ref": "m1", "source": "tool", "work": "w1", "wkind": "command",
+            "pid": 7, "start": "1", "pstate": "busy", "action": "a", "ok": False, "probe": "work"}
+    for kind, req in REQUIRED.items():
+        stream = []
+        for i, (f, w) in enumerate((f, w) for f in sorted(fields) for w in weird):
+            s = f"s{i}"
+            good = ev(kind, 50, s, **{k: base[k] for k in req})
+            stream += [started(0, "r1", s=s), ev("work_started", 1, s, work="w0", wkind="command"), dict(good, **{f: w})]
+        st, acts = fold(stream + [tick(5000)])
+        dumps(st.to_dict()).encode()
+        for a in acts:
+            dumps(a).encode()
+    # a non-string kind is reported, not raised
+    from deadturn.core import invalid
+    assert invalid(dict(tick(0), kind={})) is not None
+    assert invalid(failed(0, "r", error={"m": "\ud83d"})) is not None
+
+
+def test_C6a_a_timer_fires_at_its_due_whatever_the_tick_cadence():
+    # one late tick and a tick every second give the same actions, at the same times
+    base = [started(0, "r1"), failed(10, "r1", "529 overloaded")]
+    _, sparse = fold(base + [tick(5000)])
+    _, dense = fold(base + ticks(11, 5000, 1.0))
+    assert [a["type"] for a in sparse] == ["retry", "notify"]
+    assert [dumps(a) for a in sparse] == [dumps(a) for a in dense]
+    retry, gone = sparse
+    assert 10 < retry["t"] < 100 and gone["kind"] == "no_restart" and gone["t"] == retry["t"] + 600
+    # an orphan armed by a timer that escalates fires at that timer's time, whatever the cadence
+    for tail in ([ended(2, "r1", "none")], [failed(2, "r1", "529 overloaded")]):
+        base = [started(0, "r1"), ev("proc_seen", 1, pid=7, start="100", cmd="sleep 999", pstate="idle")] + tail
+        _, sparse = fold(base + [tick(9000)])
+        _, dense = fold(base + ticks(3, 9000, 1.0))
+        assert [dumps(a) for a in sparse] == [dumps(a) for a in dense]
+    # a timer set already past fires at the previous event's time, never before it
+    _, acts = fold([started(0, "r1"), tick(50), ended(60, "r1", "wait_until", due=20.0), tick(70)])
+    assert [(a["type"], a["t"]) for a in acts] == [("continue", 60.0)]

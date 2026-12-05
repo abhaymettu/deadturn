@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Hand mutants M1 to M54 (DESIGN 13). Each breaks one claimed property; the claim tests named must fail on it.
+"""Hand mutants M1 to M100 (DESIGN 13). Each breaks one claimed property; the claim tests named must fail on it.
 
 usage: python3 tests/mutate.py [--workers N] [--only M7]
 The unmutated suite must pass first. Each mutant runs in its own copy of src/ and tests/, and is killed when its
@@ -19,14 +19,16 @@ from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 M, C, S = "core/machine.py", "core/classify.py", "store.py"
-CF, CLI, PR = "config.py", "cli.py", "adapters/proc.py"
+CF, CLI, PR, CN, JL = "config.py", "cli.py", "adapters/proc.py", "core/canon.py", "adapters/jsonl.py"
+L, PO = "log.py", "core/policy.py"
 
 
 def k(*ids: str) -> str:
     return " or ".join(f"{i}_" for i in ids)
 
 
-# (id, description, [(file, old, new), ...], test selector)
+# (id, description, [(file, old, new), ...], test selector[, platform]): a mutant with a platform edits code only
+# that platform runs (M60: the /proc cwd read), so elsewhere no test can reach it and it is reported, not run.
 MUTANTS = [
     ("M1", "fail-closed rules checked after retryable", [(C, """    # 3. Fail-closed: a retry cannot fix these.
     for cls, pattern in p.fail_closed:
@@ -76,7 +78,7 @@ MUTANTS = [
     ("M16", "liveness ignores child work", [(M, 'LIVENESS_WKINDS = ("command", "subagent", "child", "timer")',
                                              'LIVENESS_WKINDS = ("command", "subagent", "timer")')], k("C39")),
     ("M17", "W emptying does not re-arm the stall timer",
-     [(M, 'if s.state == SUSPECT and not c.has_timer(s, "stall"):', "if False:")], k("C34")),
+     [(M, 'if s.state == SUSPECT:  # the stall delay restarts when W empties (C34)', "if False:")], k("C34")),
     ("M18", "probe_failed ignored", [(M, "            s.probe_unknown = True", "            pass")], k("C35")),
     ("M19", "auto-continue streak check removed",
      [(M, "if (not hour or c.now - max(hour) >= c.p.auto_reset_s) and len(hour)", "if len(hour)")], k("C36")),
@@ -89,8 +91,9 @@ MUTANTS = [
                                                "    return bool(s.procs) or any(w.get(\"wkind\") in LIVENESS_WKINDS")],
      k("C44")),
     ("M23", "now follows a backwards t", [(M, "if st.now is None or t > st.now:", "if True:")], k("C5")),
-    ("M24", "claim with O_CREAT but not O_EXCL", [(S, "os.O_CREAT | os.O_EXCL | os.O_WRONLY",
-                                                   "os.O_CREAT | os.O_WRONLY")], k("C46")),
+    ("M24", "a claim overwrites an existing claim", [(S, "        os.link(tmp, path)\n",
+                                                      "        os.replace(tmp, path)\n        open(tmp, \"w\").close()\n")],
+     k("C46")),
     ("M25", "duplicate eid processed", [(M, 'if s0 is not None and ev["eid"] in st._seen.get(sid, ()):',
                                          "if False:")], k("C4")),
     ("M26", "a newer death in BACKOFF resets due",
@@ -123,7 +126,8 @@ MUTANTS = [
     ("M34", "run_queued accepted in ESCALATED", [(M, '    "run_queued": _ALL - {ESCALATED, CLOSED},',
                                                   '    "run_queued": _ALL - {CLOSED},')], k("C34b")),
     ("M35", "turn_ended for the queued run leaves queued set",
-     [(M, "            s.queued = None  # C30c: the queued run ended without starting (withdrawn)\n", "")], k("C30c")),
+     [(M, "        if s.queued is not None and s.queued[0] == run and s.started_run != run:\n",
+       "        if s.queued is not None and s.queued[0] == run and s.started_run != run and False:\n")], k("C30c")),
     ("M36", "timer kinds fire in reverse order",
      [(M, 'TIMER_KINDS = ("backoff", "stuck", "recover", "stall", "wait_until", "hung", "runaway", "orphan", "refused_ttl")',
        'TIMER_KINDS = ("refused_ttl", "orphan", "runaway", "hung", "wait_until", "stall", "recover", "stuck", "backoff")')],
@@ -134,9 +138,9 @@ MUTANTS = [
     ("M39", "config require_marker default flipped", [(CF, "    require_marker: bool = False\n",
                                                        "    require_marker: bool = True\n")], k("C38")),
     ("M40", "timers fired after the event",
-     [(M, "    _fire_due(c)\n    if kind == \"tick\":\n        return st, c.out\n",
-       "    if kind == \"tick\":\n        _fire_due(c)\n        return st, c.out\n"),
-      (M, "    _sync_orphans(c, s)\n    return st, c.out\n", "    _sync_orphans(c, s)\n    _fire_due(c)\n    return st, c.out\n")],
+     [(M, "    _fire_due(c, floor, None if kind == \"tick\" else sid)\n    if kind == \"tick\":\n        return st, c.out\n",
+       "    if kind == \"tick\":\n        _fire_due(c, floor)\n        return st, c.out\n"),
+      (M, "    _sync_orphans(c, s)\n    return st, c.out\n", "    _sync_orphans(c, s)\n    _fire_due(c, floor, sid)\n    return st, c.out\n")],
      k("C6a")),
     ("M41", "stuck fires while work is awaited", [(M, "        if s.queued is None or s.work:\n            return\n        run = str",
                                                    "        if s.queued is None:\n            return\n        run = str")],
@@ -154,9 +158,27 @@ MUTANTS = [
     ("M46", "a ref refused after its resend is dropped silently",
      [(M, '        if action_id(s.id, "resend", ref) in c.st._emitted.get(s.id, ()):', "        if False:")], k("C32")),
     ("M47", "stale actions run", [(S, "        if age > max_age:", "        if False:")], k("C46b")),
-    ("M48", "torn outbox line left open", [(S, "torn = f.tell() > 0 and", "torn = False and")], k("C46c")),
+    ("M48", "torn outbox line left open", [(S, "                if f.tell() > 0:\n", "                if False:\n")], k("C46c")),
     ("M49", "status folds while a scan holds the lock",
-     [(CLI, "            st, _, _ = sd.load(cfg.policy)\n", "            st, _, _ = sd.fold_new(cfg.policy)\n")], k("C50b")),
+     [(CLI, "            st, _, _ = sd.load(cfg.policy, any_policy=True)\n", "            st, _, _ = sd.fold_new(cfg.policy)\n")],
+     k("C50b")),
+    ("M82", "a resend on entering SUSPECT is not a recovery",
+     [(M, "    if ids:\n        c.clear_timer(s, \"stall\")\n        _recover(c, s, ids, run)\n", "    pass\n")], k("C32")),
+    ("M83", "infinite backoff steps accepted", [(PO, 'return 0 <= float(x) < float("inf")', "return 0 <= float(x)")],
+     k("C49")),
+    ("M84", "a deeply nested line is parsed into the fold", [(L, " or not shallow(ev):", ":")], k("C5a")),
+    ("M85", "the jsonl mark checks only the bytes before the cursor", [(JL, "head + f.read(", "f.read(")], k("C50f")),
+    ("M86", "a no_restart about a recovery action never run is sent",
+     [(S, "        elif isinstance(about, str) and _claim_note(sd, about) == NOT_RUN:", "        elif False:")], k("C46b")),
+    ("M87", "a boolean version accepted", [(M, '    if isinstance(ev["v"], bool) or ev["v"] != 1:', '    if ev["v"] != 1:')],
+     k("C50a")),
+    ("M88", "a timer armed while firing fires at the previous event", [(M, "        floor = c.at  # a timer this", "        pass  # a timer this")],
+     k("C6a")),
+    ("M89", "another run's end ends the live turn",
+     [(M, "        if s.state == RUNNING and s.started_run is not None and run != s.started_run:\n            return  # C30c",
+       "        if False:\n            return  # C30c")], k("C30c")),
+    ("M81", "status under the lock drops a cache from another policy",
+     [(CLI, "sd.load(cfg.policy, any_policy=True)", "sd.load(cfg.policy)")], k("C50b")),
     ("M50", "unreadable pidfile means vanished",
      [(PR, '                return last if last is not None and last.start == pa["start"] else None', "                return None")],
      k("C51")),
@@ -165,14 +187,79 @@ MUTANTS = [
            "                mine |= _ancestors(procs, agent.pid)\n", "            mine = set()\n")], k("C53")),
     ("M52", "policy regex not compiled at load", [(CF, '                    _regex(r[1], f"[policy] {k}")',
                                                    "                    pass")], k("C49")),
-    ("M53", "policy edit re-emits history", [(S, "        if off == 0 and self.folded_to:", "        if False:")],
-     k("C46b")),
+    ("M53", "policy edit re-emits history", [(S, ' and a["t"] >= start and a.get("action")', ' and a.get("action")')], k("C46b")),
     ("M54", "cache saved before the outbox",
      [(S, "        if acts:  # outbox first", "        self.save(st, r.offset, bad + r.bad, p)\n        if acts:  # outbox first"),
       (S, "        self.save(st, r.offset, bad + r.bad, p)\n        return st, acts",
        "        return st, acts")], k("C46c")),
+    ("M55", "action id joins fields with a bare separator",
+     [(CN, "json.dumps([session, type_, key], ensure_ascii=False).encode()", 'f"{session}|{type_}|{key}".encode()')],
+     k("C6b")),
+    ("M56", "stall delay not restarted when W empties",
+     [(M, '            c.clear_timer(s, "stall")\n            c.set_timer(s, "stall", s.stall_run or "", now + c.p.idle_s)\n',
+       '            if not c.has_timer(s, "stall"):\n'
+       '                c.set_timer(s, "stall", s.stall_run or "", now + c.p.idle_s)\n')], k("C34")),
+    ("M57", "stuck delay not restarted when W empties",
+     [(M, '        c.clear_timer(s, "stuck")  # and so does the stuck delay (C30, DESIGN 14.1)\n', "")], k("C30")),
+    ("M58", "existing log not probed for appends",
+     [(S, '                    os.close(os.open(os.path.join(self.path, name), os.O_WRONLY | os.O_APPEND))',
+       "                    pass")], k("C49")),
+    ("M59", "workdir symlink not resolved",
+     [(PR, 'root = os.path.realpath(os.path.expanduser(s["workdir"]))', 'root = s["workdir"]')], k("C53")),
+    ("M60", "a scan that reads no cwd is silent",
+     [(PR, "        if pids and not out and denied is not None:\n            raise denied", "        if False:\n            raise denied")],
+     k("C53"), "linux"),
+    ("M61", "truncated jsonl source keeps its offset",
+     [(JL, 'if not isinstance(off, int) or off > st.st_size or cur.get("ino", ino) != ino or cur.get("mark") != self._mark(off):',
+       "if not isinstance(off, int):")],
+     k("C50f")),
+    ("M62", "schema enums unchecked", [(M, "        if k in ev and ev[k] not in allowed:", "        if False:")], k("C50a")),
+    ("M63", "withdrawal treated as a normal turn end",
+     [(M, "            if s.state == QUEUED:\n                _set_state(c, s, WAITING)\n                _resend_recover(c, s)\n            return\n",
+       "")], k("C30c")),
+    ("M64", "resend is not a recovery", [(M, "    ids = _resend_check(c, s)\n    if ids:\n", "    ids = _resend_check(c, s)\n    if False:\n")],
+     k("C32")),
+    ("M65", "delivery not revalidated against the session",
+     [(S, 'elif st is not None and act["type"] in RECOVERY_TYPES', 'elif False and act["type"] in RECOVERY_TYPES')], k("C46b")),
+    ("M66", "cache check hashes only the head", [(S, "                left = offset\n", "                left = min(offset, 4096)\n")],
+     k("C47")),
+    ("M67", "huge integer times accepted", [(M, ' or abs(ev["t"]) > MAX_T:', ":")], k("C5a")),
+    ("M68", "lone surrogates accepted", [(M, '        return "unencodable value"', "        pass")], k("C5a")),
+    ("M69", "every outbox append starts a new line", [(S, '                    torn = f.read(1) != b"\\n"', "                    torn = True")],
+     k("C46c")),
+    ("M70", "turn_refused reason unchecked", [(M, '        return "bad reason"', "        pass")], k("C50a")),
+    ("M71", "policy edit swallows what is due now", [(S, "        if start is not None and acts:", "        if start is not None:\n            acts = []\n        if False:")],
+     k("C46b")),
+    ("M72", "policy edit re-appends what the outbox has", [(S, 'a["id"] not in have and ', "")], k("C46b")),
+    ("M73", "a timer fires at the event that reached it", [(M, "        c.at = due if floor is None else max(due, floor)", "        c.at = None")],
+     k("C6a")),
+    ("M74", "a non-string kind is hashed", [(M, "    if not isinstance(ev[\"kind\"], str) or ev", "    if ev")], k("C5a")),
+    ("M75", "a cut character fails the append", [(L, "dumps(scrub(e))", "dumps(e)")], k("C5a")),
+    ("M76", "a jsonl source drops a cut character", [(JL, "map(scrub, r)", "r")], k("C5a")),
+    ("M77", "a jsonl source rewritten in place keeps its offset", [(JL, ' or cur.get("mark") != self._mark(off)', "")],
+     k("C50f")),
+    ("M78", "NaN accepted under [policy]", [(PO, 'return 0 <= float(x) < float("inf")', "return not float(x) < 0")], k("C49")),
+    ("M79", "the configured [exec] max_age_s is ignored", [(CLI, "max_age=cfg.exec_max_age_s", "max_age=600.0")], k("C46b")),
+    ("M80", "the pidfile fallback ignores the start", [(PR, 'last.start == pa["start"]', "True")], k("C51")),
+    ("M90", "held timers fire at their old due", [(M, "        floor = st.hold[1] if floor is None else max(floor, st.hold[1])\n", "")],
+     k("C46b")),
+    ("M91", "a policy edit holds no timer", [(M, " and (st.hold is None or (due < st.hold[0] and sid == sid_now))", "")], k("C46b")),
+    ("M92", "a lost cache forgets the policy edit", [(S, "            return State(hold=self._edit_hold(p)), 0, 0", "            return State(), 0, 0")],
+     k("C46b")),
+    ("M93", "scan prints only its first fold", [(CLI, "            out.write(dumps(a) + \"\\n\")\n            deliver(", "            deliver(")],
+     k("C46b")),
+    ("M94", "timer work never leaves W", [(M, "            _work_end(c, s, key)  # a scheduled", "            pass  # a scheduled")], k("C34")),
+    ("M95", "signal names ignored", [(PO, 'SIGNAL_NAMES = {"KILL": 9, "TERM": 15}', "SIGNAL_NAMES = {}")], k("C14")),
+    ("M96", "a policy integer past the float range passes", [(PO, '        return 0 <= float(x) < float("inf")', '        return 0 <= x < float("inf")')],
+     k("C49")),
+    ("M97", "a tick fires a timer due before the hold", [(M, " and sid == sid_now))", "))")], k("C46b")),
+    ("M98", "a policy edit sends a notify about an action it dropped as history",
+     [(S, ' and a.get("action") not in past]', "]")], k("C46b")),
+    ("M99", "a claim is visible before its decision", [(S, '_claim(claim, NOT_RUN if note else "")', '_claim(claim, "")')],
+     k("C46b")),
+    ("M100", "an infinite [exec] max_age_s passes", [(CF, ' and 0 < float(v) < float("inf")', " and 0 < float(v)")],
+     k("C49")),
 ]
-
 
 def pytest(cwd: str, selector: str | None, timeout: float = 300) -> int:
     cmd = [sys.executable, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider", "tests"]
@@ -189,12 +276,12 @@ def copy_tree(dst: str) -> None:
     for d in ("src", "tests", "scripts", "docs"):
         shutil.copytree(os.path.join(ROOT, d), os.path.join(dst, d),
                         ignore=shutil.ignore_patterns("__pycache__", "*.egg-info"))
-    for f in ("pyproject.toml", "DESIGN.md"):
+    for f in ("pyproject.toml", "DESIGN.md", "README.md"):
         shutil.copy(os.path.join(ROOT, f), dst)
 
 
 def run_mutant(m: tuple) -> tuple[str, str, str]:
-    mid, desc, edits, selector = m
+    mid, desc, edits, selector = m[:4]
     with tempfile.TemporaryDirectory(prefix=f"deadturn-{mid}-") as d:
         copy_tree(d)
         for rel, old, new in edits:
@@ -218,6 +305,10 @@ def main() -> int:
             print("baseline suite fails: fix it before mutating")
             return 1
     todo = [m for m in MUTANTS if a.only in (None, m[0])]
+    for m in todo:
+        if len(m) > 4 and not sys.platform.startswith(m[4]):
+            print(f"{m[0]:4} n/a       {m[1]} ({m[4]} only, not run on {sys.platform})")
+    todo = [m for m in todo if len(m) < 5 or sys.platform.startswith(m[4])]
     with ThreadPoolExecutor(max_workers=a.workers) as ex:
         results = list(ex.map(run_mutant, todo))
     bad = 0

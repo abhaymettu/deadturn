@@ -1,155 +1,155 @@
-{"attempt":1,"cls":"crash","detail":"retry after crash: boom","id":"828abc01016443ea","kind":"retry","max":2,"run":"u1","session":"b10","t":1764800284.0,"to":"session","type":"retry"}
-{"detail":"quota: quota","id":"b69ab1e50e2ef20b","kind":"fail_closed","level":"act","session":"b49","t":1764800365.0,"to":"parent","type":"notify"}
-{"attempt":1,"cls":"crash","detail":"retry after crash: boom","id":"2c2682ec0d5f76b7","kind":"retry","max":2,"run":"u0","session":"b41","t":1764800404.0,"to":"session","type":"retry"}
-{"attempt":1,"cls":"oom","detail":"retry after oom: out of memory","id":"e003b77a0f5e069f","kind":"retry","max":2,"run":"u1","session":"b04","t":1764800407.0,"to":"session","type":"retry"}
-{"detail":"quota: quota","id":"28aa87f3c04c15af","kind":"fail_closed","level":"act","session":"b24","t":1764800435.0,"to":"parent","type":"notify"}
-{"attempt":1,"cls":"oom","detail":"retry after oom: out of memory","id":"61cfcad1cbca3e21","kind":"retry","max":2,"run":"u0","session":"b26","t":1764800465.0,"to":"session","type":"retry"}
-{"detail":"quota: quota","id":"9c89278b4f3cc146","kind":"fail_closed","level":"act","session":"b35","t":1764800572.5,"to":"parent","type":"notify"}
-{"attempt":1,"cls":"crash","detail":"retry after crash: boom","id":"6a85af54000f079e","kind":"retry","max":2,"run":"u5","session":"b15","t":1764800593.5,"to":"session","type":"retry"}
-{"attempt":1,"cls":"rate_limit","detail":"retry after rate_limit: 429","id":"5956e1db4334e407","kind":"retry","max":2,"run":"u1","session":"b28","t":1764800616.5,"to":"session","type":"retry"}
-{"attempt":1,"cls":"oom","detail":"retry after oom: out of memory","id":"d6c5ddbe020f448a","kind":"retry","max":2,"run":"u2","session":"b13","t":1764800627.0,"to":"session","type":"retry"}
-{"attempt":1,"cls":"crash","detail":"retry after crash: boom","id":"c3623f3cbc577ac6","kind":"retry","max":2,"run":"u2","session":"b36","t":1764800759.5,"to":"session","type":"retry"}
-{"attempt":2,"cls":"rate_limit","detail":"retry after rate_limit: 429","id":"d6c60f4947832328","kind":"retry","max":2,"run":"u0","session":"b26","t":1764800903.5,"to":"session","type":"retry"}
-{"detail":"quota: quota","id":"da22953a597414c0","kind":"fail_closed","level":"act","session":"b10","t":1764800917.0,"to":"parent","type":"notify"}
-{"attempt":1,"cls":"crash","detail":"retry after crash: boom","id":"8fe70b23f2c9ee62","kind":"retry","max":2,"run":"u3","session":"b43","t":1764800940.5,"to":"session","type":"retry"}
-{"detail":"quota: quota","id":"e065232d755e914f","kind":"fail_closed","level":"act","session":"b39","t":1764800964.0,"to":"parent","type":"notify"}
-{"detail":"quota: quota","id":"14e059c38ecd5c18","kind":"fail_closed","level":"act","session":"b25","t":1764800993.0,"to":"parent","type":"notify"}
-{"detail":"quota: quota","id":"4a0d438195bca637","kind":"fail_closed","level":"act","session":"b48","t":1764801068.0,"to":"parent","type":"notify"}
-{"attempt":1,"cls":"crash","detail":"retry after crash: boom","id":"b263199763aaf6dd","kind":"retry","max":2,"run":"u3","session":"b27","t":1764801070.0,"to":"session","type":"retry"}
-{"attempt":1,"cls":"oom","detail":"retry after oom: out of memory","id":"11e09485b8ee4fff","kind":"retry","max":2,"run":"u5","session":"b09","t":1764801090.0,"to":"session","type":"retry"}
-{"attempt":1,"cls":"crash","detail":"retry after crash: boom","id":"e97af65f2eb5b627","kind":"retry","max":2,"run":"u1","session":"b05","t":1764801151.5,"to":"session","type":"retry"}
-{"attempt":2,"cls":"oom","detail":"retry after oom: out of memory","id":"e3b92a981283a972","kind":"retry","max":2,"run":"u5","session":"b15","t":1764801234.5,"to":"session","type":"retry"}
-{"attempt":1,"cls":"oom","detail":"retry after oom: out of memory","id":"4229d3d2af485a4c","kind":"retry","max":2,"run":"u3","session":"b46","t":1764801275.5,"to":"session","type":"retry"}
-{"detail":"rate_limit death after 2 retries in 1800 s: breaker open. 429","id":"4e19c0d731d722c8","kind":"breaker_open","level":"act","session":"b15","t":1764801318.0,"to":"parent","type":"notify"}
-{"attempt":1,"cls":"oom","detail":"retry after oom: out of memory","id":"03ca9f7d1fa5ef7e","kind":"retry","max":2,"run":"u5","session":"b00","t":1764801391.0,"to":"session","type":"retry"}
-{"detail":"quota: quota","id":"d40fbb072260621c","kind":"fail_closed","level":"act","session":"b14","t":1764801622.0,"to":"parent","type":"notify"}
-{"attempt":1,"cls":"rate_limit","detail":"retry after rate_limit: 429","id":"e9195e0179424d5d","kind":"retry","max":2,"run":"u6","session":"b35","t":1764801652.5,"to":"session","type":"retry"}
-{"attempt":2,"cls":"crash","detail":"retry after crash: boom","id":"ecedd408d1775378","kind":"retry","max":2,"run":"u7","session":"b09","t":1764801708.0,"to":"session","type":"retry"}
-{"attempt":2,"cls":"crash","detail":"retry after crash: boom","id":"93a0e4d4a5f0e627","kind":"retry","max":2,"run":"u4","session":"b41","t":1764801764.5,"to":"session","type":"retry"}
-{"attempt":1,"cls":"oom","detail":"retry after oom: out of memory","id":"5cc3dece00e5f0dc","kind":"retry","max":2,"run":"u6","session":"b25","t":1764801792.5,"to":"session","type":"retry"}
-{"detail":"crash retry held: 20 retries in the last hour across sessions. boom","id":"62104b0ba82ba753","kind":"storm","level":"act","session":"b08","t":1764801819.5,"to":"parent","type":"notify"}
-{"detail":"oom death after 2 retries in 1800 s: breaker open. out of memory","id":"d75f0c6ba0490bc0","kind":"breaker_open","level":"act","session":"b26","t":1764801875.0,"to":"parent","type":"notify"}
-{"detail":"quota: quota","id":"0f9f0837d559e4ae","kind":"fail_closed","level":"act","session":"b31","t":1764801958.0,"to":"parent","type":"notify"}
-{"detail":"quota: quota","id":"7c1571552e4c5cd8","kind":"fail_closed","level":"act","session":"b08","t":1764801983.0,"to":"parent","type":"notify"}
-{"detail":"crash retry held: 20 retries in the last hour across sessions. boom","id":"679ce3f9d20cd5d1","kind":"storm","level":"act","session":"b07","t":1764802024.0,"to":"parent","type":"notify"}
-{"detail":"quota: quota","id":"1dad459f2024f4cb","kind":"fail_closed","level":"act","session":"b24","t":1764802033.5,"to":"parent","type":"notify"}
-{"detail":"oom retry held: 20 retries in the last hour across sessions. out of memory","id":"f5958eb7fd59b273","kind":"storm","level":"act","session":"b10","t":1764802049.0,"to":"parent","type":"notify"}
-{"detail":"crash retry held: 20 retries in the last hour across sessions. boom","id":"caccaae3dd8778b5","kind":"storm","level":"act","session":"b22","t":1764802087.5,"to":"parent","type":"notify"}
-{"detail":"oom retry held: 20 retries in the last hour across sessions. out of memory","id":"637e65152de3410a","kind":"storm","level":"act","session":"b40","t":1764802121.5,"to":"parent","type":"notify"}
-{"detail":"continue after idle stall","id":"0677f6472c950d6d","kind":"continue","reason":"idle","run":"u3","session":"b03","t":1764802142.0,"to":"session","type":"continue"}
-{"detail":"crash retry held: 20 retries in the last hour across sessions. boom","id":"97039e3c8b4fc31f","kind":"storm","level":"act","session":"b01","t":1764802147.0,"to":"parent","type":"notify"}
-{"detail":"oom retry held: 20 retries in the last hour across sessions. out of memory","id":"68752188b161ff73","kind":"storm","level":"act","session":"b35","t":1764802153.0,"to":"parent","type":"notify"}
-{"detail":"oom retry held: 20 retries in the last hour across sessions. out of memory","id":"c6741c36276b1433","kind":"storm","level":"act","session":"b23","t":1764802193.0,"to":"parent","type":"notify"}
-{"detail":"crash retry held: 20 retries in the last hour across sessions. boom","id":"0e319704bc14621f","kind":"storm","level":"act","session":"b44","t":1764802211.5,"to":"parent","type":"notify"}
-{"detail":"quota: quota","id":"d6ec02846baba300","kind":"fail_closed","level":"act","session":"b11","t":1764802290.5,"to":"parent","type":"notify"}
-{"detail":"no new turn within 600 s of the recovery action","id":"fac3ec02042f1337","kind":"no_restart","level":"act","session":"b09","t":1764802311.5,"to":"parent","type":"notify"}
-{"detail":"crash retry held: 20 retries in the last hour across sessions. boom","id":"f2d4dcb4a7a93fa2","kind":"storm","level":"act","session":"b45","t":1764802366.0,"to":"parent","type":"notify"}
-{"detail":"rate_limit retry held: 20 retries in the last hour across sessions. 429","id":"f64c55672b9cf6c3","kind":"storm","level":"act","session":"b19","t":1764802469.0,"to":"parent","type":"notify"}
-{"detail":"oom retry held: 20 retries in the last hour across sessions. out of memory","id":"87d502445bae792c","kind":"storm","level":"act","session":"b14","t":1764802508.5,"to":"parent","type":"notify"}
-{"detail":"oom retry held: 20 retries in the last hour across sessions. out of memory","id":"4a57a5fed1d00b5c","kind":"storm","level":"act","session":"b43","t":1764802518.5,"to":"parent","type":"notify"}
-{"detail":"quota: quota","id":"8fc58a09c8da4307","kind":"fail_closed","level":"act","session":"b14","t":1764802535.5,"to":"parent","type":"notify"}
-{"detail":"quota: quota","id":"e34506d3e640af3b","kind":"fail_closed","level":"act","session":"b26","t":1764802591.0,"to":"parent","type":"notify"}
-{"detail":"oom retry held: 20 retries in the last hour across sessions. out of memory","id":"38e13f63833e7177","kind":"storm","level":"act","session":"b38","t":1764802604.5,"to":"parent","type":"notify"}
-{"detail":"crash retry held: 20 retries in the last hour across sessions. boom","id":"34bcb35937ebd879","kind":"storm","level":"act","session":"b39","t":1764802706.0,"to":"parent","type":"notify"}
-{"detail":"awaited command running 2704 s:","id":"8e43418d1522cdc9","kind":"runaway","level":"act","session":"b08","t":1764802727.5,"to":"parent","type":"notify"}
-{"detail":"crash retry held: 20 retries in the last hour across sessions. boom","id":"226f71d31bc0fe5a","kind":"storm","level":"act","session":"b16","t":1764802755.5,"to":"parent","type":"notify"}
-{"detail":"oom retry held: 20 retries in the last hour across sessions. out of memory","id":"27946b76bc510ee3","kind":"storm","level":"act","session":"b08","t":1764802769.5,"to":"parent","type":"notify"}
-{"detail":"oom retry held: 20 retries in the last hour across sessions. out of memory","id":"1efe499a19316738","kind":"storm","level":"act","session":"b47","t":1764802813.0,"to":"parent","type":"notify"}
-{"detail":"quota: quota","id":"2b29e0b161efb8f3","kind":"fail_closed","level":"act","session":"b39","t":1764802915.0,"to":"parent","type":"notify"}
-{"detail":"quota: quota","id":"f5191bc46bb8cf51","kind":"fail_closed","level":"act","session":"b18","t":1764802929.5,"to":"parent","type":"notify"}
-{"detail":"awaited command running 2700 s:","id":"c258b0be040373a0","kind":"runaway","level":"act","session":"b29","t":1764802936.0,"to":"parent","type":"notify"}
-{"detail":"oom retry held: 20 retries in the last hour across sessions. out of memory","id":"59a6dce1b70d2475","kind":"storm","level":"act","session":"b29","t":1764802944.5,"to":"parent","type":"notify"}
-{"detail":"rate_limit retry held: 20 retries in the last hour across sessions. 429","id":"94a9bdcd4c80491f","kind":"storm","level":"act","session":"b34","t":1764802982.5,"to":"parent","type":"notify"}
-{"detail":"awaited command running 2703 s:","id":"6e15ec1488ae234a","kind":"runaway","level":"act","session":"b44","t":1764803092.0,"to":"parent","type":"notify"}
-{"detail":"oom retry held: 20 retries in the last hour across sessions. out of memory","id":"d194237bd6f1b831","kind":"storm","level":"act","session":"b34","t":1764803092.0,"to":"parent","type":"notify"}
-{"detail":"awaited command running 2700 s:","id":"5b06cfa4beff1110","kind":"runaway","level":"act","session":"b05","t":1764803233.0,"to":"parent","type":"notify"}
-{"detail":"quota: quota","id":"68cab1cc9bf33992","kind":"fail_closed","level":"act","session":"b48","t":1764803264.5,"to":"parent","type":"notify"}
-{"detail":"crash retry held: 20 retries in the last hour across sessions. boom","id":"1ce51841d574d487","kind":"storm","level":"act","session":"b46","t":1764803282.5,"to":"parent","type":"notify"}
-{"detail":"awaited command running 2701 s:","id":"8b458bdff8701cea","kind":"runaway","level":"act","session":"b15","t":1764803336.5,"to":"parent","type":"notify"}
-{"detail":"awaited command running 2700 s:","id":"d7c38b23ad268b7c","kind":"runaway","level":"act","session":"b05","t":1764803398.5,"to":"parent","type":"notify"}
-{"detail":"oom retry held: 20 retries in the last hour across sessions. out of memory","id":"712149c6509ddf8f","kind":"storm","level":"act","session":"b21","t":1764803409.5,"to":"parent","type":"notify"}
-{"detail":"quota: quota","id":"62d1c6448725c0c3","kind":"fail_closed","level":"act","session":"b36","t":1764803433.5,"to":"parent","type":"notify"}
-{"detail":"crash retry held: 20 retries in the last hour across sessions. boom","id":"3b74894cb90e2baa","kind":"storm","level":"act","session":"b10","t":1764803441.0,"to":"parent","type":"notify"}
-{"detail":"oom retry held: 20 retries in the last hour across sessions. out of memory","id":"d7ab00c052631ffb","kind":"storm","level":"act","session":"b18","t":1764803462.0,"to":"parent","type":"notify"}
-{"detail":"awaited command running 2701 s:","id":"18eeeaf0aa27d568","kind":"runaway","level":"act","session":"b25","t":1764803462.0,"to":"parent","type":"notify"}
-{"detail":"oom death while the breaker is open. out of memory","id":"d52a21a252d35fb0","kind":"breaker_open","level":"act","session":"b26","t":1764803476.0,"to":"parent","type":"notify"}
-{"detail":"awaited command running 2701 s:","id":"cab1bd285cde4347","kind":"runaway","level":"act","session":"b34","t":1764803487.5,"to":"parent","type":"notify"}
-{"detail":"awaited command running 2701 s:","id":"d86291b74371f3bc","kind":"runaway","level":"act","session":"b49","t":1764803562.0,"to":"parent","type":"notify"}
-{"detail":"crash retry held: 20 retries in the last hour across sessions. boom","id":"4f396aaecc34d9b5","kind":"storm","level":"act","session":"b08","t":1764803562.0,"to":"parent","type":"notify"}
-{"detail":"oom retry held: 20 retries in the last hour across sessions. out of memory","id":"c4c958d962f9cd31","kind":"storm","level":"act","session":"b22","t":1764803565.0,"to":"parent","type":"notify"}
-{"detail":"awaited command running 2701 s:","id":"33596f455aaa684c","kind":"runaway","level":"act","session":"b14","t":1764803582.5,"to":"parent","type":"notify"}
-{"detail":"crash retry held: 20 retries in the last hour across sessions. boom","id":"be9a240046909b0c","kind":"storm","level":"act","session":"b35","t":1764803587.5,"to":"parent","type":"notify"}
-{"detail":"crash retry held: 20 retries in the last hour across sessions. boom","id":"9a2e7eda2d0fcb8c","kind":"storm","level":"act","session":"b43","t":1764803650.0,"to":"parent","type":"notify"}
-{"detail":"oom retry held: 20 retries in the last hour across sessions. out of memory","id":"f01757f8c998d398","kind":"storm","level":"act","session":"b17","t":1764803656.5,"to":"parent","type":"notify"}
-{"detail":"awaited command running 2704 s:","id":"331c578c5a41c7f0","kind":"runaway","level":"act","session":"b24","t":1764803731.0,"to":"parent","type":"notify"}
-{"detail":"awaited command running 2700 s:","id":"3de772faafbc08ea","kind":"runaway","level":"act","session":"b37","t":1764803780.0,"to":"parent","type":"notify"}
-{"detail":"awaited command running 2701 s:","id":"861cd2185f6ed107","kind":"runaway","level":"act","session":"b04","t":1764803786.5,"to":"parent","type":"notify"}
-{"detail":"quota: quota","id":"cc449b9327de0f33","kind":"fail_closed","level":"act","session":"b43","t":1764803811.5,"to":"parent","type":"notify"}
-{"detail":"awaited command running 2704 s:","id":"6508f0b03e7e0909","kind":"runaway","level":"act","session":"b02","t":1764803863.0,"to":"parent","type":"notify"}
-{"detail":"crash retry held: 20 retries in the last hour across sessions. boom","id":"65d2745edb3774d6","kind":"storm","level":"act","session":"b25","t":1764803870.0,"to":"parent","type":"notify"}
-{"detail":"awaited command running 2702 s:","id":"bd423e176b960ded","kind":"runaway","level":"act","session":"b09","t":1764803901.5,"to":"parent","type":"notify"}
-{"detail":"quota: quota","id":"90dedefb8ef4a460","kind":"fail_closed","level":"act","session":"b37","t":1764803918.5,"to":"parent","type":"notify"}
-{"detail":"awaited command running 2701 s:","id":"c98f6d06ff576444","kind":"runaway","level":"act","session":"b46","t":1764803957.5,"to":"parent","type":"notify"}
-{"detail":"quota: quota","id":"0baf6d6ff16243b8","kind":"fail_closed","level":"act","session":"b03","t":1764804007.0,"to":"parent","type":"notify"}
-{"attempt":2,"cls":"oom","detail":"retry after oom: out of memory","id":"d5426a85c4f7ca90","kind":"retry","max":2,"run":"u11","session":"b35","t":1764804021.0,"to":"session","type":"retry"}
-{"detail":"quota: quota","id":"d9db90b433ebe7f8","kind":"fail_closed","level":"act","session":"b41","t":1764804021.0,"to":"parent","type":"notify"}
-{"attempt":1,"cls":"rate_limit","detail":"retry after rate_limit: 429","id":"95ea2afa6da546e1","kind":"retry","max":2,"run":"u7","session":"b24","t":1764804059.5,"to":"session","type":"retry"}
-{"detail":"quota: quota","id":"d0a731bce74f6b70","kind":"fail_closed","level":"act","session":"b42","t":1764804060.0,"to":"parent","type":"notify"}
-{"detail":"quota: quota","id":"03eda680fab0c57c","kind":"fail_closed","level":"act","session":"b40","t":1764804098.5,"to":"parent","type":"notify"}
-{"detail":"awaited command running 2700 s:","id":"ee8d81906f49c779","kind":"runaway","level":"act","session":"b22","t":1764804129.5,"to":"parent","type":"notify"}
-{"detail":"quota: quota","id":"efe6ec482cf7c029","kind":"fail_closed","level":"act","session":"b04","t":1764804145.0,"to":"parent","type":"notify"}
-{"attempt":1,"cls":"rate_limit","detail":"retry after rate_limit: 429","id":"d552cc86bfa80f68","kind":"retry","max":2,"run":"u9","session":"b07","t":1764804153.0,"to":"session","type":"retry"}
-{"detail":"quota: quota","id":"a7d4926f10ca4f36","kind":"fail_closed","level":"act","session":"b21","t":1764804177.5,"to":"parent","type":"notify"}
-{"attempt":1,"cls":"oom","detail":"retry after oom: out of memory","id":"c85d5da99606fd7d","kind":"retry","max":2,"run":"u6","session":"b38","t":1764804188.0,"to":"session","type":"retry"}
-{"detail":"awaited command running 2704 s:","id":"f254b8e6c9b86bb0","kind":"runaway","level":"act","session":"b25","t":1764804188.0,"to":"parent","type":"notify"}
-{"attempt":2,"cls":"oom","detail":"retry after oom: out of memory","id":"ec8dc0fe499f6951","kind":"retry","max":2,"run":"u9","session":"b27","t":1764804274.0,"to":"session","type":"retry"}
-{"attempt":2,"cls":"rate_limit","detail":"retry after rate_limit: 429","id":"2107fcee3839ffe0","kind":"retry","max":2,"run":"u10","session":"b46","t":1764804279.0,"to":"session","type":"retry"}
-{"detail":"awaited command running 2701 s:","id":"f5461b3001128536","kind":"runaway","level":"act","session":"b21","t":1764804279.0,"to":"parent","type":"notify"}
-{"attempt":3,"cls":"rate_limit","detail":"retry after rate_limit: 429","id":"3f03b537deae1180","kind":"retry","max":2,"run":"u12","session":"b15","t":1764804309.0,"to":"session","type":"retry"}
-{"detail":"crash retry held: 20 retries in the last hour across sessions. boom","id":"5e61425ccc5ebe55","kind":"storm","level":"act","session":"b13","t":1764804324.0,"to":"parent","type":"notify"}
-{"detail":"awaited command running 2700 s:","id":"5555fee93614928b","kind":"runaway","level":"act","session":"b16","t":1764804463.0,"to":"parent","type":"notify"}
-{"detail":"awaited command running 2700 s:","id":"dd21c43aeee0d2d0","kind":"runaway","level":"act","session":"b46","t":1764804496.0,"to":"parent","type":"notify"}
-{"detail":"awaited command running 2700 s:","id":"9956fe3f85f273bb","kind":"runaway","level":"act","session":"b07","t":1764804499.0,"to":"parent","type":"notify"}
-{"attempt":3,"cls":"crash","detail":"retry after crash: boom","id":"dc053443aac653dd","kind":"retry","max":2,"run":"u10","session":"b41","t":1764804509.0,"to":"session","type":"retry"}
-{"attempt":1,"cls":"crash","detail":"retry after crash: boom","id":"99fea24adb4d303d","kind":"retry","max":2,"run":"u10","session":"b29","t":1764804567.0,"to":"session","type":"retry"}
-{"attempt":1,"cls":"oom","detail":"retry after oom: out of memory","id":"77513a2a955462cc","kind":"retry","max":2,"run":"u8","session":"b22","t":1764804593.0,"to":"session","type":"retry"}
-{"detail":"oom retry held: 20 retries in the last hour across sessions. out of memory","id":"9ac3e3f4d0a830e8","kind":"storm","level":"act","session":"b23","t":1764804602.0,"to":"parent","type":"notify"}
-{"detail":"oom retry held: 20 retries in the last hour across sessions. out of memory","id":"5191e01709b3dce3","kind":"storm","level":"act","session":"b16","t":1764804626.0,"to":"parent","type":"notify"}
-{"detail":"awaited command running 2704 s:","id":"4ebb8a9601ee4514","kind":"runaway","level":"act","session":"b30","t":1764804711.5,"to":"parent","type":"notify"}
-{"attempt":2,"cls":"oom","detail":"retry after oom: out of memory","id":"b93a3724bbed0eb2","kind":"retry","max":2,"run":"u8","session":"b22","t":1764804821.0,"to":"session","type":"retry"}
-{"attempt":1,"cls":"rate_limit","detail":"retry after rate_limit: 429","id":"4dc79170b0c31bfa","kind":"retry","max":2,"run":"u11","session":"b49","t":1764804841.5,"to":"session","type":"retry"}
-{"detail":"quota: quota","id":"8f02de0e01a9e98a","kind":"fail_closed","level":"act","session":"b14","t":1764805002.0,"to":"parent","type":"notify"}
-{"detail":"quota: quota","id":"d6e59ae03049e3d2","kind":"fail_closed","level":"act","session":"b16","t":1764805002.5,"to":"parent","type":"notify"}
-{"attempt":1,"cls":"rate_limit","detail":"retry after rate_limit: 429","id":"2c24022d0f9da849","kind":"retry","max":2,"run":"u13","session":"b16","t":1764805185.0,"to":"session","type":"retry"}
-{"detail":"quota: quota","id":"b4bf97ab2afe8e33","kind":"fail_closed","level":"act","session":"b49","t":1764805192.5,"to":"parent","type":"notify"}
-{"attempt":1,"cls":"rate_limit","detail":"retry after rate_limit: 429","id":"72a6f0fb22771966","kind":"retry","max":2,"run":"u16","session":"b34","t":1764805230.0,"to":"session","type":"retry"}
-{"attempt":1,"cls":"crash","detail":"retry after crash: boom","id":"708406035c997479","kind":"retry","max":2,"run":"u10","session":"b32","t":1764805257.0,"to":"session","type":"retry"}
-{"attempt":1,"cls":"oom","detail":"retry after oom: out of memory","id":"e6aa75b0e5d0c0e9","kind":"retry","max":2,"run":"u15","session":"b31","t":1764805281.0,"to":"session","type":"retry"}
-{"attempt":2,"cls":"oom","detail":"retry after oom: out of memory","id":"537fe68d32e56aa0","kind":"retry","max":2,"run":"u13","session":"b10","t":1764805367.5,"to":"session","type":"retry"}
-{"detail":"quota: quota","id":"2205a2f17faefa7e","kind":"fail_closed","level":"act","session":"b20","t":1764805378.0,"to":"parent","type":"notify"}
-{"detail":"quota: quota","id":"78a6bfb8dadf6947","kind":"fail_closed","level":"act","session":"b28","t":1764805387.0,"to":"parent","type":"notify"}
-{"detail":"quota: quota","id":"51ce3303a64ff1ca","kind":"fail_closed","level":"act","session":"b14","t":1764805392.5,"to":"parent","type":"notify"}
-{"detail":"quota: quota","id":"eebe99f136085bb8","kind":"fail_closed","level":"act","session":"b07","t":1764805404.5,"to":"parent","type":"notify"}
-{"detail":"awaited command running 2701 s:","id":"3c22fa4685d9da52","kind":"runaway","level":"act","session":"b12","t":1764805414.5,"to":"parent","type":"notify"}
-{"attempt":2,"cls":"crash","detail":"retry after crash: boom","id":"be517d95f631eda3","kind":"retry","max":2,"run":"u9","session":"b24","t":1764805433.5,"to":"session","type":"retry"}
-{"attempt":4,"cls":"crash","detail":"retry after crash: boom","id":"00af9262c23c7a18","kind":"retry","max":2,"run":"u13","session":"b15","t":1764805455.0,"to":"session","type":"retry"}
-{"detail":"quota: quota","id":"289b8f813d795f11","kind":"fail_closed","level":"act","session":"b31","t":1764805502.0,"to":"parent","type":"notify"}
-{"attempt":1,"cls":"oom","detail":"retry after oom: out of memory","id":"914e248766319b38","kind":"retry","max":2,"run":"u13","session":"b39","t":1764805506.0,"to":"session","type":"retry"}
-{"detail":"awaited command running 2701 s:","id":"aa078f610d9b9f3d","kind":"runaway","level":"act","session":"b26","t":1764805527.0,"to":"parent","type":"notify"}
-{"detail":"oom retry held: 20 retries in the last hour across sessions. out of memory","id":"f7d43a4dfde292db","kind":"storm","level":"act","session":"b18","t":1764805692.0,"to":"parent","type":"notify"}
-{"detail":"rate_limit retry held: 20 retries in the last hour across sessions. 429","id":"7d4152e4e853578a","kind":"storm","level":"act","session":"b06","t":1764805701.0,"to":"parent","type":"notify"}
-{"detail":"awaited command running 2700 s:","id":"fa80ec040cf64869","kind":"runaway","level":"act","session":"b11","t":1764805826.5,"to":"parent","type":"notify"}
-{"detail":"awaited command running 2700 s:","id":"0cb0705801c3f6d5","kind":"runaway","level":"act","session":"b22","t":1764805840.0,"to":"parent","type":"notify"}
-{"detail":"quota: quota","id":"642616e353457ecd","kind":"fail_closed","level":"act","session":"b24","t":1764805859.0,"to":"parent","type":"notify"}
-{"detail":"quota: quota","id":"b496b78cb9459ce9","kind":"fail_closed","level":"act","session":"b47","t":1764805871.5,"to":"parent","type":"notify"}
-{"detail":"rate_limit retry held: 20 retries in the last hour across sessions. 429","id":"2e8e1f99c05b6eb5","kind":"storm","level":"act","session":"b16","t":1764805927.5,"to":"parent","type":"notify"}
-{"detail":"crash retry held: 20 retries in the last hour across sessions. boom","id":"995ea2d2b24b8a90","kind":"storm","level":"act","session":"b08","t":1764805934.5,"to":"parent","type":"notify"}
-{"detail":"no new turn within 600 s of the recovery action","id":"be5f4934f04db182","kind":"no_restart","level":"act","session":"b10","t":1764805967.5,"to":"parent","type":"notify"}
-{"detail":"quota: quota","id":"d598329701b1a691","kind":"fail_closed","level":"act","session":"b04","t":1764806031.5,"to":"parent","type":"notify"}
-{"detail":"crash retry held: 20 retries in the last hour across sessions. boom","id":"9491ec1ee30f8927","kind":"storm","level":"act","session":"b01","t":1764806064.5,"to":"parent","type":"notify"}
-{"detail":"awaited command running 2702 s:","id":"4302453b4bba8306","kind":"runaway","level":"act","session":"b18","t":1764806132.0,"to":"parent","type":"notify"}
-{"detail":"quota: quota","id":"1a8fc6786c182f32","kind":"fail_closed","level":"act","session":"b03","t":1764806196.5,"to":"parent","type":"notify"}
-{"detail":"rate_limit retry held: 20 retries in the last hour across sessions. 429","id":"2747d03124f379ec","kind":"storm","level":"act","session":"b06","t":1764806216.0,"to":"parent","type":"notify"}
-{"detail":"awaited command running 2700 s:","id":"e48d8aac36ca2b7b","kind":"runaway","level":"act","session":"b22","t":1764806233.5,"to":"parent","type":"notify"}
-{"detail":"awaited command running 2701 s:","id":"0d3ee3af14353fd7","kind":"runaway","level":"act","session":"b31","t":1764806265.0,"to":"parent","type":"notify"}
-{"detail":"awaited command running 2704 s:","id":"86e88ad3cb749949","kind":"runaway","level":"act","session":"b44","t":1764806313.0,"to":"parent","type":"notify"}
+{"attempt":1,"cls":"crash","detail":"retry after crash: boom","id":"640bbb4cbdd230c9","kind":"retry","max":2,"run":"u1","session":"b10","t":1764800282.635,"to":"session","type":"retry"}
+{"detail":"quota: quota","id":"df44b3338a256e2c","kind":"fail_closed","level":"act","session":"b49","t":1764800365.0,"to":"parent","type":"notify"}
+{"attempt":1,"cls":"crash","detail":"retry after crash: boom","id":"ba14d5da9fe93cba","kind":"retry","max":2,"run":"u0","session":"b41","t":1764800403.501,"to":"session","type":"retry"}
+{"attempt":1,"cls":"oom","detail":"retry after oom: out of memory","id":"d1cbb01b48f62f08","kind":"retry","max":2,"run":"u1","session":"b04","t":1764800406.319,"to":"session","type":"retry"}
+{"detail":"quota: quota","id":"807908510b65a608","kind":"fail_closed","level":"act","session":"b24","t":1764800435.0,"to":"parent","type":"notify"}
+{"attempt":1,"cls":"oom","detail":"retry after oom: out of memory","id":"72d936a39f4d7e75","kind":"retry","max":2,"run":"u0","session":"b26","t":1764800464.282,"to":"session","type":"retry"}
+{"detail":"quota: quota","id":"5005c94be6a10b40","kind":"fail_closed","level":"act","session":"b35","t":1764800572.5,"to":"parent","type":"notify"}
+{"attempt":1,"cls":"crash","detail":"retry after crash: boom","id":"543242aeea0ea1d3","kind":"retry","max":2,"run":"u5","session":"b15","t":1764800591.263,"to":"session","type":"retry"}
+{"attempt":1,"cls":"rate_limit","detail":"retry after rate_limit: 429","id":"f10965820dab1ed9","kind":"retry","max":2,"run":"u1","session":"b28","t":1764800615.356,"to":"session","type":"retry"}
+{"attempt":1,"cls":"oom","detail":"retry after oom: out of memory","id":"3c91eb0751babd8b","kind":"retry","max":2,"run":"u2","session":"b13","t":1764800626.986,"to":"session","type":"retry"}
+{"attempt":1,"cls":"crash","detail":"retry after crash: boom","id":"18c8ff88da410b8c","kind":"retry","max":2,"run":"u2","session":"b36","t":1764800759.414,"to":"session","type":"retry"}
+{"attempt":2,"cls":"rate_limit","detail":"retry after rate_limit: 429","id":"9f20b4417c7383f7","kind":"retry","max":2,"run":"u0","session":"b26","t":1764800902.356,"to":"session","type":"retry"}
+{"detail":"quota: quota","id":"f5db239993ac7e4e","kind":"fail_closed","level":"act","session":"b10","t":1764800917.0,"to":"parent","type":"notify"}
+{"attempt":1,"cls":"crash","detail":"retry after crash: boom","id":"6bd07766f788cc96","kind":"retry","max":2,"run":"u3","session":"b43","t":1764800939.353,"to":"session","type":"retry"}
+{"detail":"quota: quota","id":"8853009f0ff13f32","kind":"fail_closed","level":"act","session":"b39","t":1764800964.0,"to":"parent","type":"notify"}
+{"detail":"quota: quota","id":"4e4285c15a34df30","kind":"fail_closed","level":"act","session":"b25","t":1764800993.0,"to":"parent","type":"notify"}
+{"detail":"quota: quota","id":"3d29cf7602d9820f","kind":"fail_closed","level":"act","session":"b48","t":1764801068.0,"to":"parent","type":"notify"}
+{"attempt":1,"cls":"crash","detail":"retry after crash: boom","id":"f7cb87435e603b8d","kind":"retry","max":2,"run":"u3","session":"b27","t":1764801068.979,"to":"session","type":"retry"}
+{"attempt":1,"cls":"oom","detail":"retry after oom: out of memory","id":"d44f0ee11ed265dd","kind":"retry","max":2,"run":"u5","session":"b09","t":1764801086.472,"to":"session","type":"retry"}
+{"attempt":1,"cls":"crash","detail":"retry after crash: boom","id":"a4ac7b4137dbb19d","kind":"retry","max":2,"run":"u1","session":"b05","t":1764801146.774,"to":"session","type":"retry"}
+{"attempt":2,"cls":"oom","detail":"retry after oom: out of memory","id":"96a9b40d7385253d","kind":"retry","max":2,"run":"u5","session":"b15","t":1764801231.758,"to":"session","type":"retry"}
+{"attempt":1,"cls":"oom","detail":"retry after oom: out of memory","id":"73e9040114ce7222","kind":"retry","max":2,"run":"u3","session":"b46","t":1764801273.322,"to":"session","type":"retry"}
+{"detail":"rate_limit death after 2 retries in 1800 s: breaker open. 429","id":"cab6b6769c02cd7c","kind":"breaker_open","level":"act","session":"b15","t":1764801318.0,"to":"parent","type":"notify"}
+{"attempt":1,"cls":"oom","detail":"retry after oom: out of memory","id":"65b399e8a4309830","kind":"retry","max":2,"run":"u5","session":"b00","t":1764801386.845,"to":"session","type":"retry"}
+{"detail":"quota: quota","id":"0434b928cf5dbbae","kind":"fail_closed","level":"act","session":"b14","t":1764801622.0,"to":"parent","type":"notify"}
+{"attempt":1,"cls":"rate_limit","detail":"retry after rate_limit: 429","id":"2c987d69f3bcddf4","kind":"retry","max":2,"run":"u6","session":"b35","t":1764801648.357,"to":"session","type":"retry"}
+{"attempt":2,"cls":"crash","detail":"retry after crash: boom","id":"3b05d3e1876473fd","kind":"retry","max":2,"run":"u7","session":"b09","t":1764801707.517,"to":"session","type":"retry"}
+{"attempt":2,"cls":"crash","detail":"retry after crash: boom","id":"f8b854a74696e4e2","kind":"retry","max":2,"run":"u4","session":"b41","t":1764801762.953,"to":"session","type":"retry"}
+{"attempt":1,"cls":"oom","detail":"retry after oom: out of memory","id":"67fb831ef9a9656f","kind":"retry","max":2,"run":"u6","session":"b25","t":1764801791.704,"to":"session","type":"retry"}
+{"detail":"crash retry held: 20 retries in the last hour across sessions. boom","id":"7aca13226d2a7ffb","kind":"storm","level":"act","session":"b08","t":1764801817.783,"to":"parent","type":"notify"}
+{"detail":"oom death after 2 retries in 1800 s: breaker open. out of memory","id":"c2e369378b25b2e9","kind":"breaker_open","level":"act","session":"b26","t":1764801875.0,"to":"parent","type":"notify"}
+{"detail":"quota: quota","id":"fc35d5f97745f26b","kind":"fail_closed","level":"act","session":"b31","t":1764801958.0,"to":"parent","type":"notify"}
+{"detail":"quota: quota","id":"9d91e185f3c91a86","kind":"fail_closed","level":"act","session":"b08","t":1764801983.0,"to":"parent","type":"notify"}
+{"detail":"crash retry held: 20 retries in the last hour across sessions. boom","id":"ae71b11a84484193","kind":"storm","level":"act","session":"b07","t":1764802023.913,"to":"parent","type":"notify"}
+{"detail":"quota: quota","id":"1024738ad38410c7","kind":"fail_closed","level":"act","session":"b24","t":1764802033.5,"to":"parent","type":"notify"}
+{"detail":"oom retry held: 20 retries in the last hour across sessions. out of memory","id":"d5e218e3a2fb37c7","kind":"storm","level":"act","session":"b10","t":1764802048.868,"to":"parent","type":"notify"}
+{"detail":"crash retry held: 20 retries in the last hour across sessions. boom","id":"1511e7f422ebaf60","kind":"storm","level":"act","session":"b22","t":1764802083.723,"to":"parent","type":"notify"}
+{"detail":"oom retry held: 20 retries in the last hour across sessions. out of memory","id":"d026741b1a55245f","kind":"storm","level":"act","session":"b40","t":1764802118.497,"to":"parent","type":"notify"}
+{"detail":"continue after idle stall","id":"2de203459cb60c9c","kind":"continue","reason":"idle","run":"u3","session":"b03","t":1764802141.0,"to":"session","type":"continue"}
+{"detail":"crash retry held: 20 retries in the last hour across sessions. boom","id":"9897155b6c4473e8","kind":"storm","level":"act","session":"b01","t":1764802146.338,"to":"parent","type":"notify"}
+{"detail":"oom retry held: 20 retries in the last hour across sessions. out of memory","id":"e531ec28fa80c91c","kind":"storm","level":"act","session":"b35","t":1764802152.872,"to":"parent","type":"notify"}
+{"detail":"oom retry held: 20 retries in the last hour across sessions. out of memory","id":"bd5f3b1d8e054038","kind":"storm","level":"act","session":"b23","t":1764802188.174,"to":"parent","type":"notify"}
+{"detail":"crash retry held: 20 retries in the last hour across sessions. boom","id":"d7f4327800b59c8d","kind":"storm","level":"act","session":"b44","t":1764802211.394,"to":"parent","type":"notify"}
+{"detail":"quota: quota","id":"daefdce02a84fe10","kind":"fail_closed","level":"act","session":"b11","t":1764802290.5,"to":"parent","type":"notify"}
+{"action":"3b05d3e1876473fd","detail":"no new turn within 600 s of the recovery action","id":"3574ab3d53e7b59c","kind":"no_restart","level":"act","session":"b09","t":1764802307.517,"to":"parent","type":"notify"}
+{"detail":"crash retry held: 20 retries in the last hour across sessions. boom","id":"67326d0b55c3c0da","kind":"storm","level":"act","session":"b45","t":1764802363.347,"to":"parent","type":"notify"}
+{"detail":"rate_limit retry held: 20 retries in the last hour across sessions. 429","id":"eda258d61ea0b90c","kind":"storm","level":"act","session":"b19","t":1764802466.975,"to":"parent","type":"notify"}
+{"detail":"oom retry held: 20 retries in the last hour across sessions. out of memory","id":"8a72b1b18f39bc5f","kind":"storm","level":"act","session":"b14","t":1764802504.204,"to":"parent","type":"notify"}
+{"detail":"oom retry held: 20 retries in the last hour across sessions. out of memory","id":"ff8ecc870a14bdf8","kind":"storm","level":"act","session":"b43","t":1764802514.06,"to":"parent","type":"notify"}
+{"detail":"quota: quota","id":"5d4a3918c8e3f164","kind":"fail_closed","level":"act","session":"b14","t":1764802535.5,"to":"parent","type":"notify"}
+{"detail":"quota: quota","id":"0b6470031a379a8f","kind":"fail_closed","level":"act","session":"b26","t":1764802591.0,"to":"parent","type":"notify"}
+{"detail":"oom retry held: 20 retries in the last hour across sessions. out of memory","id":"92e799540200b701","kind":"storm","level":"act","session":"b38","t":1764802599.715,"to":"parent","type":"notify"}
+{"detail":"crash retry held: 20 retries in the last hour across sessions. boom","id":"b0d33b3b0afdd46e","kind":"storm","level":"act","session":"b39","t":1764802704.276,"to":"parent","type":"notify"}
+{"detail":"awaited command running 2700 s:","id":"e8c17db2edfb1c32","kind":"runaway","level":"act","session":"b08","t":1764802723.0,"to":"parent","type":"notify"}
+{"detail":"crash retry held: 20 retries in the last hour across sessions. boom","id":"b5eae5989a98021d","kind":"storm","level":"act","session":"b16","t":1764802754.629,"to":"parent","type":"notify"}
+{"detail":"oom retry held: 20 retries in the last hour across sessions. out of memory","id":"ebea966ef366490a","kind":"storm","level":"act","session":"b08","t":1764802764.656,"to":"parent","type":"notify"}
+{"detail":"oom retry held: 20 retries in the last hour across sessions. out of memory","id":"b3e5c62093dccef8","kind":"storm","level":"act","session":"b47","t":1764802810.128,"to":"parent","type":"notify"}
+{"detail":"quota: quota","id":"e41225f44d5370b8","kind":"fail_closed","level":"act","session":"b39","t":1764802915.0,"to":"parent","type":"notify"}
+{"detail":"quota: quota","id":"53f275f547e51a28","kind":"fail_closed","level":"act","session":"b18","t":1764802929.5,"to":"parent","type":"notify"}
+{"detail":"awaited command running 2700 s:","id":"794bbf297c2935ec","kind":"runaway","level":"act","session":"b29","t":1764802936.0,"to":"parent","type":"notify"}
+{"detail":"oom retry held: 20 retries in the last hour across sessions. out of memory","id":"1e9f951844469dec","kind":"storm","level":"act","session":"b29","t":1764802940.982,"to":"parent","type":"notify"}
+{"detail":"rate_limit retry held: 20 retries in the last hour across sessions. 429","id":"9dba7de603a663ea","kind":"storm","level":"act","session":"b34","t":1764802979.361,"to":"parent","type":"notify"}
+{"detail":"awaited command running 2700 s:","id":"f78034ca88ec388d","kind":"runaway","level":"act","session":"b44","t":1764803089.0,"to":"parent","type":"notify"}
+{"detail":"oom retry held: 20 retries in the last hour across sessions. out of memory","id":"b32e189368c28b82","kind":"storm","level":"act","session":"b34","t":1764803089.039,"to":"parent","type":"notify"}
+{"detail":"awaited command running 2700 s:","id":"264b181e72c57c83","kind":"runaway","level":"act","session":"b05","t":1764803233.0,"to":"parent","type":"notify"}
+{"detail":"quota: quota","id":"c9af81298b931242","kind":"fail_closed","level":"act","session":"b48","t":1764803264.5,"to":"parent","type":"notify"}
+{"detail":"crash retry held: 20 retries in the last hour across sessions. boom","id":"aa7c49a33b150b29","kind":"storm","level":"act","session":"b46","t":1764803280.655,"to":"parent","type":"notify"}
+{"detail":"awaited command running 2700 s:","id":"21b1305ad3bfac9b","kind":"runaway","level":"act","session":"b15","t":1764803335.5,"to":"parent","type":"notify"}
+{"detail":"awaited command running 2700 s:","id":"d2ad337939aceee3","kind":"runaway","level":"act","session":"b05","t":1764803398.5,"to":"parent","type":"notify"}
+{"detail":"oom retry held: 20 retries in the last hour across sessions. out of memory","id":"0ab8229707de69cd","kind":"storm","level":"act","session":"b21","t":1764803405.406,"to":"parent","type":"notify"}
+{"detail":"quota: quota","id":"37ddf97a81dfdfcb","kind":"fail_closed","level":"act","session":"b36","t":1764803433.5,"to":"parent","type":"notify"}
+{"detail":"crash retry held: 20 retries in the last hour across sessions. boom","id":"a94e237d5435c8a3","kind":"storm","level":"act","session":"b10","t":1764803439.906,"to":"parent","type":"notify"}
+{"detail":"oom retry held: 20 retries in the last hour across sessions. out of memory","id":"ac8efac626ea9b4c","kind":"storm","level":"act","session":"b18","t":1764803458.859,"to":"parent","type":"notify"}
+{"detail":"awaited command running 2700 s:","id":"bd11fc025452a0ec","kind":"runaway","level":"act","session":"b25","t":1764803461.0,"to":"parent","type":"notify"}
+{"detail":"oom death while the breaker is open. out of memory","id":"d5f4b5d607eb01f9","kind":"breaker_open","level":"act","session":"b26","t":1764803476.0,"to":"parent","type":"notify"}
+{"detail":"awaited command running 2700 s:","id":"a06cf7e7b6f09cd5","kind":"runaway","level":"act","session":"b34","t":1764803486.5,"to":"parent","type":"notify"}
+{"detail":"awaited command running 2700 s:","id":"23acd26d54fef715","kind":"runaway","level":"act","session":"b49","t":1764803560.5,"to":"parent","type":"notify"}
+{"detail":"crash retry held: 20 retries in the last hour across sessions. boom","id":"3fe642eef9ae9585","kind":"storm","level":"act","session":"b08","t":1764803561.188,"to":"parent","type":"notify"}
+{"detail":"oom retry held: 20 retries in the last hour across sessions. out of memory","id":"67c721d473984c99","kind":"storm","level":"act","session":"b22","t":1764803564.815,"to":"parent","type":"notify"}
+{"detail":"awaited command running 2700 s:","id":"ba650d9839e55957","kind":"runaway","level":"act","session":"b14","t":1764803581.5,"to":"parent","type":"notify"}
+{"detail":"crash retry held: 20 retries in the last hour across sessions. boom","id":"ab641f854fa53a41","kind":"storm","level":"act","session":"b35","t":1764803584.18,"to":"parent","type":"notify"}
+{"detail":"crash retry held: 20 retries in the last hour across sessions. boom","id":"aad406dfe979edfc","kind":"storm","level":"act","session":"b43","t":1764803646.662,"to":"parent","type":"notify"}
+{"detail":"oom retry held: 20 retries in the last hour across sessions. out of memory","id":"96d9c19797ac688f","kind":"storm","level":"act","session":"b17","t":1764803652.275,"to":"parent","type":"notify"}
+{"detail":"awaited command running 2700 s:","id":"4c24315f3f7ac99d","kind":"runaway","level":"act","session":"b24","t":1764803726.5,"to":"parent","type":"notify"}
+{"detail":"awaited command running 2700 s:","id":"cb618a3fcc2820eb","kind":"runaway","level":"act","session":"b37","t":1764803779.5,"to":"parent","type":"notify"}
+{"detail":"awaited command running 2700 s:","id":"f148c51b39f20342","kind":"runaway","level":"act","session":"b04","t":1764803785.0,"to":"parent","type":"notify"}
+{"detail":"quota: quota","id":"e4feaec0ec1c9d5f","kind":"fail_closed","level":"act","session":"b43","t":1764803811.5,"to":"parent","type":"notify"}
+{"detail":"awaited command running 2700 s:","id":"652e9509c3012d6e","kind":"runaway","level":"act","session":"b02","t":1764803858.5,"to":"parent","type":"notify"}
+{"detail":"crash retry held: 20 retries in the last hour across sessions. boom","id":"62d5387bb889b459","kind":"storm","level":"act","session":"b25","t":1764803868.417,"to":"parent","type":"notify"}
+{"detail":"awaited command running 2700 s:","id":"e3245e3cde46d11f","kind":"runaway","level":"act","session":"b09","t":1764803899.0,"to":"parent","type":"notify"}
+{"detail":"quota: quota","id":"86de27c8a1cc3f4e","kind":"fail_closed","level":"act","session":"b37","t":1764803918.5,"to":"parent","type":"notify"}
+{"detail":"awaited command running 2700 s:","id":"c623e5f52d8c25df","kind":"runaway","level":"act","session":"b46","t":1764803956.5,"to":"parent","type":"notify"}
+{"detail":"quota: quota","id":"748b7a96cd7171fa","kind":"fail_closed","level":"act","session":"b03","t":1764804007.0,"to":"parent","type":"notify"}
+{"attempt":2,"cls":"oom","detail":"retry after oom: out of memory","id":"903d4e650be701a1","kind":"retry","max":2,"run":"u11","session":"b35","t":1764804018.216,"to":"session","type":"retry"}
+{"detail":"quota: quota","id":"cd4da7bf1b49a681","kind":"fail_closed","level":"act","session":"b41","t":1764804021.0,"to":"parent","type":"notify"}
+{"attempt":1,"cls":"rate_limit","detail":"retry after rate_limit: 429","id":"18206a08c661e16a","kind":"retry","max":2,"run":"u7","session":"b24","t":1764804058.655,"to":"session","type":"retry"}
+{"detail":"quota: quota","id":"2701d5457ec436b9","kind":"fail_closed","level":"act","session":"b42","t":1764804060.0,"to":"parent","type":"notify"}
+{"detail":"quota: quota","id":"9ee8cf25989c25cf","kind":"fail_closed","level":"act","session":"b40","t":1764804098.5,"to":"parent","type":"notify"}
+{"detail":"awaited command running 2700 s:","id":"6dcf9ec047a83efa","kind":"runaway","level":"act","session":"b22","t":1764804129.5,"to":"parent","type":"notify"}
+{"detail":"quota: quota","id":"b939d407dbe5a477","kind":"fail_closed","level":"act","session":"b04","t":1764804145.0,"to":"parent","type":"notify"}
+{"attempt":1,"cls":"rate_limit","detail":"retry after rate_limit: 429","id":"0861aff778861e7b","kind":"retry","max":2,"run":"u9","session":"b07","t":1764804150.595,"to":"session","type":"retry"}
+{"detail":"quota: quota","id":"67d248fad6e27662","kind":"fail_closed","level":"act","session":"b21","t":1764804177.5,"to":"parent","type":"notify"}
+{"attempt":1,"cls":"oom","detail":"retry after oom: out of memory","id":"3d5b0eb85ba59bca","kind":"retry","max":2,"run":"u6","session":"b38","t":1764804183.265,"to":"session","type":"retry"}
+{"detail":"awaited command running 2700 s:","id":"acf0423b6994e96d","kind":"runaway","level":"act","session":"b25","t":1764804184.0,"to":"parent","type":"notify"}
+{"attempt":2,"cls":"oom","detail":"retry after oom: out of memory","id":"bd6a8047c7c18acc","kind":"retry","max":2,"run":"u9","session":"b27","t":1764804273.138,"to":"session","type":"retry"}
+{"attempt":2,"cls":"rate_limit","detail":"retry after rate_limit: 429","id":"04b940fb4a571478","kind":"retry","max":2,"run":"u10","session":"b46","t":1764804276.931,"to":"session","type":"retry"}
+{"detail":"awaited command running 2700 s:","id":"48e02eda37690ce4","kind":"runaway","level":"act","session":"b21","t":1764804278.0,"to":"parent","type":"notify"}
+{"attempt":3,"cls":"rate_limit","detail":"retry after rate_limit: 429","id":"33ffa2b239b8250e","kind":"retry","max":2,"run":"u12","session":"b15","t":1764804306.704,"to":"session","type":"retry"}
+{"detail":"crash retry held: 20 retries in the last hour across sessions. boom","id":"e382a39595aed7a7","kind":"storm","level":"act","session":"b13","t":1764804320.951,"to":"parent","type":"notify"}
+{"detail":"awaited command running 2700 s:","id":"963e3cca6065ff2c","kind":"runaway","level":"act","session":"b16","t":1764804462.5,"to":"parent","type":"notify"}
+{"detail":"awaited command running 2700 s:","id":"efa0e64120ed840a","kind":"runaway","level":"act","session":"b46","t":1764804495.5,"to":"parent","type":"notify"}
+{"detail":"awaited command running 2700 s:","id":"270c2bb66977fd35","kind":"runaway","level":"act","session":"b07","t":1764804498.5,"to":"parent","type":"notify"}
+{"attempt":3,"cls":"crash","detail":"retry after crash: boom","id":"e37ae39347215569","kind":"retry","max":2,"run":"u10","session":"b41","t":1764804505.281,"to":"session","type":"retry"}
+{"attempt":1,"cls":"crash","detail":"retry after crash: boom","id":"6ef473f7c123356c","kind":"retry","max":2,"run":"u10","session":"b29","t":1764804564.564,"to":"session","type":"retry"}
+{"attempt":1,"cls":"oom","detail":"retry after oom: out of memory","id":"01fbf9878d338d97","kind":"retry","max":2,"run":"u8","session":"b22","t":1764804592.541,"to":"session","type":"retry"}
+{"detail":"oom retry held: 20 retries in the last hour across sessions. out of memory","id":"c2d3574d99a53124","kind":"storm","level":"act","session":"b23","t":1764804597.502,"to":"parent","type":"notify"}
+{"detail":"oom retry held: 20 retries in the last hour across sessions. out of memory","id":"bf84987c40356bae","kind":"storm","level":"act","session":"b16","t":1764804624.257,"to":"parent","type":"notify"}
+{"detail":"awaited command running 2700 s:","id":"d88e9486accba301","kind":"runaway","level":"act","session":"b30","t":1764804707.5,"to":"parent","type":"notify"}
+{"attempt":2,"cls":"oom","detail":"retry after oom: out of memory","id":"719826e62effce15","kind":"retry","max":2,"run":"u8","session":"b22","t":1764804817.552,"to":"session","type":"retry"}
+{"attempt":1,"cls":"rate_limit","detail":"retry after rate_limit: 429","id":"8c0f5ce5e62c4040","kind":"retry","max":2,"run":"u11","session":"b49","t":1764804841.11,"to":"session","type":"retry"}
+{"detail":"quota: quota","id":"1d2fec0bff488395","kind":"fail_closed","level":"act","session":"b14","t":1764805002.0,"to":"parent","type":"notify"}
+{"detail":"quota: quota","id":"73ca466375771236","kind":"fail_closed","level":"act","session":"b16","t":1764805002.5,"to":"parent","type":"notify"}
+{"attempt":1,"cls":"rate_limit","detail":"retry after rate_limit: 429","id":"2dc9a1f1aaa8dd15","kind":"retry","max":2,"run":"u13","session":"b16","t":1764805183.581,"to":"session","type":"retry"}
+{"detail":"quota: quota","id":"9ee1ab10a6615d62","kind":"fail_closed","level":"act","session":"b49","t":1764805192.5,"to":"parent","type":"notify"}
+{"attempt":1,"cls":"rate_limit","detail":"retry after rate_limit: 429","id":"0b4034bd9e06fc12","kind":"retry","max":2,"run":"u16","session":"b34","t":1764805228.116,"to":"session","type":"retry"}
+{"attempt":1,"cls":"crash","detail":"retry after crash: boom","id":"fbbe320dad13b586","kind":"retry","max":2,"run":"u10","session":"b32","t":1764805255.109,"to":"session","type":"retry"}
+{"attempt":1,"cls":"oom","detail":"retry after oom: out of memory","id":"f1a674fbc35737d1","kind":"retry","max":2,"run":"u15","session":"b31","t":1764805278.24,"to":"session","type":"retry"}
+{"attempt":2,"cls":"oom","detail":"retry after oom: out of memory","id":"dcd57cbdffee9ae4","kind":"retry","max":2,"run":"u13","session":"b10","t":1764805364.752,"to":"session","type":"retry"}
+{"detail":"quota: quota","id":"6f00083a99379f82","kind":"fail_closed","level":"act","session":"b20","t":1764805378.0,"to":"parent","type":"notify"}
+{"detail":"quota: quota","id":"33657064336a5aac","kind":"fail_closed","level":"act","session":"b28","t":1764805387.0,"to":"parent","type":"notify"}
+{"detail":"quota: quota","id":"f405a39a5e182504","kind":"fail_closed","level":"act","session":"b14","t":1764805392.5,"to":"parent","type":"notify"}
+{"detail":"quota: quota","id":"36d3b1109a9eaadf","kind":"fail_closed","level":"act","session":"b07","t":1764805404.5,"to":"parent","type":"notify"}
+{"detail":"awaited command running 2700 s:","id":"94cea8e8b252cd75","kind":"runaway","level":"act","session":"b12","t":1764805413.0,"to":"parent","type":"notify"}
+{"attempt":2,"cls":"crash","detail":"retry after crash: boom","id":"4dceb9f36029fe80","kind":"retry","max":2,"run":"u9","session":"b24","t":1764805430.822,"to":"session","type":"retry"}
+{"attempt":4,"cls":"crash","detail":"retry after crash: boom","id":"bde1366148d995b8","kind":"retry","max":2,"run":"u13","session":"b15","t":1764805454.212,"to":"session","type":"retry"}
+{"detail":"quota: quota","id":"98bdd3d987b5c01a","kind":"fail_closed","level":"act","session":"b31","t":1764805502.0,"to":"parent","type":"notify"}
+{"attempt":1,"cls":"oom","detail":"retry after oom: out of memory","id":"cfceaea9dc919824","kind":"retry","max":2,"run":"u13","session":"b39","t":1764805505.616,"to":"session","type":"retry"}
+{"detail":"awaited command running 2700 s:","id":"98c0c7674d113e97","kind":"runaway","level":"act","session":"b26","t":1764805526.0,"to":"parent","type":"notify"}
+{"detail":"oom retry held: 20 retries in the last hour across sessions. out of memory","id":"d53f035fe53c37db","kind":"storm","level":"act","session":"b18","t":1764805690.485,"to":"parent","type":"notify"}
+{"detail":"rate_limit retry held: 20 retries in the last hour across sessions. 429","id":"3436d3c6fc3a4742","kind":"storm","level":"act","session":"b06","t":1764805699.778,"to":"parent","type":"notify"}
+{"detail":"awaited command running 2700 s:","id":"c1dbc55a16d7a147","kind":"runaway","level":"act","session":"b11","t":1764805826.5,"to":"parent","type":"notify"}
+{"detail":"awaited command running 2700 s:","id":"11ce78003c7a27c2","kind":"runaway","level":"act","session":"b22","t":1764805839.5,"to":"parent","type":"notify"}
+{"detail":"quota: quota","id":"d62ea49683dd157f","kind":"fail_closed","level":"act","session":"b24","t":1764805859.0,"to":"parent","type":"notify"}
+{"detail":"quota: quota","id":"40ba5b25131e33eb","kind":"fail_closed","level":"act","session":"b47","t":1764805871.5,"to":"parent","type":"notify"}
+{"detail":"rate_limit retry held: 20 retries in the last hour across sessions. 429","id":"4024645971b59f0e","kind":"storm","level":"act","session":"b16","t":1764805926.357,"to":"parent","type":"notify"}
+{"detail":"crash retry held: 20 retries in the last hour across sessions. boom","id":"0c54b69bc842a3fc","kind":"storm","level":"act","session":"b08","t":1764805930.721,"to":"parent","type":"notify"}
+{"action":"dcd57cbdffee9ae4","detail":"no new turn within 600 s of the recovery action","id":"3ed28c650be64cd2","kind":"no_restart","level":"act","session":"b10","t":1764805964.752,"to":"parent","type":"notify"}
+{"detail":"quota: quota","id":"cca59c02254d780b","kind":"fail_closed","level":"act","session":"b04","t":1764806031.5,"to":"parent","type":"notify"}
+{"detail":"crash retry held: 20 retries in the last hour across sessions. boom","id":"28c469dd9a99dcf5","kind":"storm","level":"act","session":"b01","t":1764806063.032,"to":"parent","type":"notify"}
+{"detail":"awaited command running 2700 s:","id":"f0640f7b16599b7a","kind":"runaway","level":"act","session":"b18","t":1764806130.0,"to":"parent","type":"notify"}
+{"detail":"quota: quota","id":"cfa373428de58e73","kind":"fail_closed","level":"act","session":"b03","t":1764806196.5,"to":"parent","type":"notify"}
+{"detail":"rate_limit retry held: 20 retries in the last hour across sessions. 429","id":"7e0a204f6c7a3ef7","kind":"storm","level":"act","session":"b06","t":1764806215.837,"to":"parent","type":"notify"}
+{"detail":"awaited command running 2700 s:","id":"0997e4933e3d5d5c","kind":"runaway","level":"act","session":"b22","t":1764806233.0,"to":"parent","type":"notify"}
+{"detail":"awaited command running 2700 s:","id":"978b01577e6f4fe8","kind":"runaway","level":"act","session":"b31","t":1764806264.0,"to":"parent","type":"notify"}
+{"detail":"awaited command running 2700 s:","id":"7b809888d36488c9","kind":"runaway","level":"act","session":"b44","t":1764806309.0,"to":"parent","type":"notify"}

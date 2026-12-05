@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from typing import Any
 
 
@@ -19,14 +20,45 @@ def _round(obj: Any) -> Any:
     return obj
 
 
+_SURROGATE = re.compile("[\ud800-\udfff]")
+
+
+MAX_DEPTH = 64  # nesting levels an event may have; a deeper line is a bad line, never a RecursionError
+
+
+def shallow(obj: Any, limit: int = MAX_DEPTH) -> bool:
+    """True when `obj` nests no deeper than `limit` containers (an iterative walk: it cannot overflow)."""
+    stack = [(obj, 0)]
+    while stack:
+        x, d = stack.pop()
+        if isinstance(x, (dict, list)):
+            if d >= limit:
+                return False
+            stack.extend((v, d + 1) for v in (x.values() if isinstance(x, dict) else x))
+    return True
+
+
+def scrub(obj: Any) -> Any:
+    """Replace each lone surrogate, at any depth, with U+FFFD: a producer that cut an emoji in half must not lose
+    the event or block its source (C5a). Keys and values both."""
+    if isinstance(obj, str):
+        return _SURROGATE.sub("\ufffd", obj)
+    if isinstance(obj, dict):
+        return {scrub(k): scrub(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [scrub(v) for v in obj]
+    return obj
+
+
 def dumps(obj: Any) -> str:
     """One canonical line: sorted keys, no spaces, floats rounded to milliseconds, UTF-8 text, no newline."""
     return json.dumps(_round(obj), sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 
 
 def action_id(session: str, type_: str, key: str) -> str:
-    """16 hex chars of sha256(session|type|key): one cause, one id."""
-    return hashlib.sha256(f"{session}|{type_}|{key}".encode()).hexdigest()[:16]
+    """16 hex chars of sha256 of the JSON array [session, type, key]: one cause, one id. JSON keeps the fields
+    apart, so a `|` inside a session or run name cannot make two causes share an id (C6b)."""
+    return hashlib.sha256(json.dumps([session, type_, key], ensure_ascii=False).encode()).hexdigest()[:16]
 
 
 def unit(seed: Any, session: str, run: str, n: int) -> float:

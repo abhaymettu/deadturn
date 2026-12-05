@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from .canon import action_id, cut, unit
+from .canon import action_id, cut, dumps, unit
 from .classify import classify
 from .policy import SLOW, Policy
 
@@ -66,12 +66,18 @@ LIVENESS_WKINDS = ("command", "subagent", "child", "timer")
 ORPHAN_STATES = TIMER_STATES["orphan"]
 RESEND_STATES = frozenset({NEW, ENDED, WAITING, SUSPECT})
 MARKERS = ("done", "wait", "wait_until", "none")
+# Schema enums and field types (section 3), checked by invalid() (C50a).
+ENUMS = {"reason_refused": ("busy",), "source": ("output", "tool", "cpu"), "wkind": ("command", "subagent", "child", "timer"),
+         "pstate": ("busy", "idle", "zombie"), "probe": ("work", "proc")}
+STRINGS = ("run", "ref", "work", "action", "start", "cmd")
+MAX_T = 2.0 ** 53  # beyond this an integer time has no exact float (C5a)
+BOOLS = ("ok", "oom", "vanished")
 
 # Required fields per kind (beyond v, eid, t, kind, and session for everything but tick).
 REQUIRED: dict[str, tuple[str, ...]] = {
     "turn_started": ("run",), "turn_ended": ("run", "marker"), "run_failed": (), "run_queued": ("run",),
-    "turn_refused": ("ref",), "roll": ("run",), "progress": (), "work_started": ("work", "wkind"),
-    "work_ended": ("work",), "proc_seen": ("pid", "start"), "proc_gone": ("pid", "start"), "parent_gone": (),
+    "turn_refused": ("ref",), "roll": ("run",), "progress": ("source",), "work_started": ("work", "wkind"),
+    "work_ended": ("work",), "proc_seen": ("pid", "start", "pstate"), "proc_gone": ("pid", "start"), "parent_gone": (),
     "session_closed": (), "action_result": ("action", "ok"), "probe_failed": ("probe",), "tick": (),
 }
 
@@ -83,19 +89,42 @@ def invalid(ev: Any) -> str | None:
     for k in ("v", "eid", "t", "kind"):
         if k not in ev:
             return f"missing {k}"
-    if ev["v"] != 1:
+    if isinstance(ev["v"], bool) or ev["v"] != 1:
         return "unknown version"
-    if ev["kind"] not in REQUIRED:
+    if not isinstance(ev["kind"], str) or ev["kind"] not in REQUIRED:
         return "unknown kind"
     if not isinstance(ev["eid"], str) or isinstance(ev["t"], bool) or not isinstance(ev["t"], (int, float)):
         return "bad eid or t"
-    if ev["t"] != ev["t"] or ev["t"] in (float("inf"), float("-inf")):
+    if ev["t"] != ev["t"] or ev["t"] in (float("inf"), float("-inf")) or abs(ev["t"]) > MAX_T:
         return "bad t"
+    try:
+        dumps(ev).encode("utf-8")
+    except (UnicodeEncodeError, ValueError, TypeError, RecursionError):
+        return "unencodable value"  # a lone surrogate at any depth, or nesting past the stack: never logged
     if ev["kind"] != "tick" and not isinstance(ev.get("session"), str):
         return "missing session"
     for k in REQUIRED[ev["kind"]]:
         if k not in ev:
             return f"missing {k}"
+    for k in STRINGS:
+        if k in ev and not isinstance(ev[k], str):
+            return f"{k} must be a string"
+    for k in BOOLS:
+        if k in ev and not isinstance(ev[k], bool):
+            return f"{k} must be true or false"
+    for k, allowed in ENUMS.items():
+        if k in ev and ev[k] not in allowed:
+            return f"bad {k}"
+    if "pid" in ev and (isinstance(ev["pid"], bool) or not isinstance(ev["pid"], int)):
+        return "pid must be an integer"
+    if "exit" in ev and (isinstance(ev["exit"], bool) or not isinstance(ev["exit"], int)):
+        return "exit must be an integer"
+    if "signal" in ev and (isinstance(ev["signal"], bool) or not isinstance(ev["signal"], (int, str))):
+        return "signal must be an integer or a name"
+    if ev["kind"] == "turn_refused" and ev.get("reason", "busy") not in ENUMS["reason_refused"]:
+        return "bad reason"
+    if ev["kind"] == "work_started" and ev.get("wkind") == "timer" and "due" not in ev:
+        return "timer work without due"
     if ev["kind"] == "turn_ended":
         if ev["marker"] not in MARKERS:
             return "bad marker"
@@ -104,7 +133,8 @@ def invalid(ev: Any) -> str | None:
     if "due" in ev:
         due = ev["due"]
         if isinstance(due, bool) or not isinstance(due, (int, float)) or due != due or due in (float("inf"),
-                                                                                              float("-inf")):
+                                                                                              float("-inf")) \
+                or abs(due) > MAX_T:
             return "bad due"  # C5a: a NaN due would stall every timer
     if ev["kind"] == "run_failed" and "run" not in ev and not ev.get("vanished"):
         return "missing run"
@@ -165,6 +195,9 @@ class State:
     sessions: dict[str, Session] = field(default_factory=dict)
     storm: list[float] = field(default_factory=list)  # retry emission times, all sessions, last 3,600 s
     skipped: int = 0
+    # [start, end] after a policy edit: a timer due in [start, end) fires at end, when the log reaches it; one due
+    # before start fires at its due (C46b). Set by the store on a refold, never by an event.
+    hold: list[float] | None = None
     # Caches, never serialized: rebuilt by from_dict.
     _min_due: float | None = field(default=None, repr=False, compare=False)
     _seen: dict[str, set[str]] = field(default_factory=dict, repr=False, compare=False)
@@ -172,11 +205,13 @@ class State:
 
     def to_dict(self) -> dict[str, Any]:
         return {"now": self.now, "storm": list(self.storm), "skipped": self.skipped,
+                "hold": None if self.hold is None else list(self.hold),
                 "sessions": {sid: _session_dict(self.sessions[sid]) for sid in sorted(self.sessions)}}
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> "State":
-        st = cls(now=d["now"], storm=list(d["storm"]), skipped=d["skipped"])
+        st = cls(now=d["now"], storm=list(d["storm"]), skipped=d["skipped"],
+                 hold=None if d.get("hold") is None else list(d["hold"]))
         for sid in sorted(d["sessions"]):
             sd = dict(d["sessions"][sid])
             sd["breaker"] = Breaker(**sd["breaker"])
@@ -211,9 +246,12 @@ class _Ctx:
 
     def __init__(self, st: State, p: Policy) -> None:
         self.st, self.p, self.out = st, p, []
+        self.at: float | None = None  # while a timer fires: its due, so what it emits and arms counts from then
 
     @property
     def now(self) -> float:
+        if self.at is not None:
+            return self.at
         assert self.st.now is not None
         return self.st.now
 
@@ -249,8 +287,9 @@ class _Ctx:
         self.out.append(act)
         return aid
 
-    def notify(self, s: Session, kind: str, key: str, level: str, detail: str, to: str | None = None) -> str | None:
-        aid = self.emit(s, "notify", kind, f"{kind}|{key}" if key != "" else kind, detail, level=level)
+    def notify(self, s: Session, kind: str, key: str, level: str, detail: str, to: str | None = None,
+               **fields: Any) -> str | None:
+        aid = self.emit(s, "notify", kind, f"{kind}|{key}" if key != "" else kind, detail, level=level, **fields)
         if aid is not None and to is not None:
             self.out[-1]["to"] = to
         return aid
@@ -351,6 +390,14 @@ def _resend_check(c: _Ctx, s: Session) -> list[str]:
     return ids
 
 
+def _resend_recover(c: _Ctx, s: Session) -> None:
+    """Run the resend check; a resend is a recovery action like a retry: RECOVERING with its deadline, and a
+    failed delivery goes to a human (C32)."""
+    ids = _resend_check(c, s)
+    if ids:
+        _recover(c, s, ids, s.run)
+
+
 def _enter_suspect(c: _Ctx, s: Session, reason: str, run: str | None, delay: float | None) -> list[str]:
     """Transition into SUSPECT; returns the resend ids the 6.6 check emitted."""
     _set_state(c, s, SUSPECT)
@@ -359,6 +406,14 @@ def _enter_suspect(c: _Ctx, s: Session, reason: str, run: str | None, delay: flo
     if delay is not None:
         c.set_timer(s, "stall", run or "", c.now + delay)
     return _resend_check(c, s)
+
+
+def _suspect_recover(c: _Ctx, s: Session, reason: str, run: str | None, delay: float) -> None:
+    """Enter SUSPECT; a resend the check emits makes it a recovery (RECOVERING, C32) instead of a stall wait."""
+    ids = _enter_suspect(c, s, reason, run, delay)
+    if ids:
+        c.clear_timer(s, "stall")
+        _recover(c, s, ids, run)
 
 
 def _stall_due(c: _Ctx, s: Session) -> None:
@@ -430,6 +485,21 @@ def _death(c: _Ctx, s: Session, run: str, cls: str, retryable: bool, error: str)
     c.set_timer(s, "backoff", run, s.pending.due)
 
 
+def _work_end(c: _Ctx, s: Session, wid: str) -> None:
+    now = c.now
+    removed = s.work.pop(wid, None) is not None
+    c.clear_timer(s, "runaway", wid)
+    if removed and not s.work:
+        s.w_empty_at = now
+        if s.state == SUSPECT:  # the stall delay restarts when W empties (C34)
+            c.clear_timer(s, "stall")
+            c.set_timer(s, "stall", s.stall_run or "", now + c.p.idle_s)
+        c.clear_timer(s, "stuck")  # and so does the stuck delay (C30, DESIGN 14.1)
+        _arm_stuck(c, s)
+        _arm_hung(c, s)
+    _resend_recover(c, s)
+
+
 # ---------------------------------------------------------------- timers
 
 def _fire(c: _Ctx, s: Session, kind: str, key: str) -> None:
@@ -463,7 +533,9 @@ def _fire(c: _Ctx, s: Session, kind: str, key: str) -> None:
     elif kind == "recover":
         key_ids = sorted(s.recovery)
         rec = key_ids[0] if key_ids else key
-        c.notify(s, "no_restart", rec, "act", f"no new turn within {int(c.p.recover_s)} s of the recovery action")
+        about = {"action": key_ids[0]} if key_ids else {}  # delivery holds it back if that action never ran (C46b)
+        c.notify(s, "no_restart", rec, "act", f"no new turn within {int(c.p.recover_s)} s of the recovery action",
+                 **about)
         _escalate(c, s, s.run)
     elif kind == "stall":
         _stall_due(c, s)
@@ -480,6 +552,9 @@ def _fire(c: _Ctx, s: Session, kind: str, key: str) -> None:
                  "work; not retried, the process is still there")
     elif kind == "runaway":
         w = s.work.get(key)
+        if w is not None and w.get("wkind") == "timer":
+            _work_end(c, s, key)  # a scheduled wake past its due no longer holds the session alive
+            return
         if w is None or w.get("wkind") != "command":
             return
         age = int(c.now - w["start"])
@@ -498,9 +573,14 @@ def _fire(c: _Ctx, s: Session, kind: str, key: str) -> None:
                      f"{int(c.p.refused_ttl_s)} s")
 
 
-def _fire_due(c: _Ctx) -> None:
+def _fire_due(c: _Ctx, floor: float | None, sid_now: str | None = None) -> None:
+    """Fire every timer due by now, earliest first. During a policy-edit refold (`st.hold`), a timer due before
+    the hold fires only at an event of its own session, which shows the session went on past it (history); with
+    none it waits for the edit and fires there. A tick or another session's event never decides it, so the
+    action set does not depend on the scan cadence (C6a, C46b)."""
     st = c.st
-    while st._min_due is not None and st._min_due <= c.now:
+    end = c.now
+    while st._min_due is not None and st._min_due <= end:
         best: tuple[float, str, int, str] | None = None
         low: float | None = None
         for sid in sorted(st.sessions):
@@ -510,7 +590,7 @@ def _fire_due(c: _Ctx) -> None:
                     due = s.timers[kind][key]
                     if low is None or due < low:
                         low = due
-                    if due <= c.now:
+                    if due <= end and (st.hold is None or (due < st.hold[0] and sid == sid_now)):
                         cand = (due, sid, _TIMER_RANK[kind], key)
                         if best is None or cand < best:
                             best = cand
@@ -521,8 +601,13 @@ def _fire_due(c: _Ctx) -> None:
         s = st.sessions[sid]
         kind = TIMER_KINDS[rank]
         c.clear_timer(s, kind, key)
-        _fire(c, s, kind, key)
-        _sync_orphans(c, s)
+        c.at = due if floor is None else max(due, floor)  # at its due, never before the previous event
+        floor = c.at  # a timer this one arms in the past fires at this time, whatever the tick cadence
+        try:
+            _fire(c, s, kind, key)
+            _sync_orphans(c, s)
+        finally:
+            c.at = None
 
 
 # ---------------------------------------------------------------- events
@@ -551,8 +636,19 @@ def _lifecycle(c: _Ctx, s: Session, ev: dict[str, Any]) -> None:
         _arm_hung(c, s)
     elif kind == "turn_ended":
         run = ev["run"]
+        if s.queued is not None and s.queued[0] == run and s.started_run != run:
+            # C30c: the queued run ended without starting: withdrawn. No turn ended; a live turn or a pending
+            # retry is untouched. A session that was only queued now waits on its human.
+            s.queued = None
+            c.clear_timer(s, "stuck")
+            if s.state == QUEUED:
+                _set_state(c, s, WAITING)
+                _resend_recover(c, s)
+            return
         if s.state == ESCALATED and run == s.escalated_run:
             return
+        if s.state == RUNNING and s.started_run is not None and run != s.started_run:
+            return  # C30c: not the live turn's end (a run withdrawn behind it, past the queue slot, or a stale end)
         healthy = s.started_run == run and s.turn_start is not None and now - s.turn_start >= c.p.healthy_s
         if s.state == RUNNING:
             _leave_running(c, s)
@@ -560,8 +656,6 @@ def _lifecycle(c: _Ctx, s: Session, ev: dict[str, Any]) -> None:
         if healthy:
             _breaker_success(s)
         s.run = run
-        if s.queued is not None and s.queued[0] == run:
-            s.queued = None  # C30c: the queued run ended without starting (withdrawn)
         s.started_run = None
         s.turn_start = None
         s.pending = None
@@ -573,22 +667,22 @@ def _lifecycle(c: _Ctx, s: Session, ev: dict[str, Any]) -> None:
         marker = ev["marker"]
         if marker == "done":
             _set_state(c, s, ENDED)
-            _resend_check(c, s)
+            _resend_recover(c, s)
         elif marker == "wait":
             _set_state(c, s, WAITING)
-            _resend_check(c, s)
+            _resend_recover(c, s)
         elif marker == "wait_until":
             _set_state(c, s, WAITING)
             c.set_timer(s, "wait_until", run, float(ev["due"]))
-            _resend_check(c, s)
+            _resend_recover(c, s)
         else:
-            _enter_suspect(c, s, "idle", run, c.p.idle_s)
+            _suspect_recover(c, s, "idle", run, c.p.idle_s)
     elif kind == "roll":
         if s.state == RUNNING:
             _leave_running(c, s)
         s.probe_unknown = False
         s.run = ev["run"]
-        _enter_suspect(c, s, "roll", ev["run"], c.p.roll_s)
+        _suspect_recover(c, s, "roll", ev["run"], c.p.roll_s)
     elif kind == "run_failed":
         vanished = bool(ev.get("vanished"))
         if vanished and s.state != RUNNING:
@@ -633,18 +727,11 @@ def _orthogonal(c: _Ctx, s: Session, ev: dict[str, Any]) -> None:
         s.work[wid] = {"wkind": ev["wkind"], "start": now, "label": str(ev.get("label", ""))}
         if ev["wkind"] == "command":
             c.set_timer(s, "runaway", wid, now + c.p.runaway_s)
+        elif ev["wkind"] == "timer":
+            c.set_timer(s, "runaway", wid, float(ev["due"]))  # it leaves W at its due (C34)
         c.clear_timer(s, "hung")
     elif kind == "work_ended":
-        wid = str(ev["work"])
-        removed = s.work.pop(wid, None) is not None
-        c.clear_timer(s, "runaway", wid)
-        if removed and not s.work:
-            s.w_empty_at = now
-            if s.state == SUSPECT and not c.has_timer(s, "stall"):
-                c.set_timer(s, "stall", s.stall_run or "", now + c.p.idle_s)
-            _arm_stuck(c, s)
-            _arm_hung(c, s)
-        _resend_check(c, s)
+        _work_end(c, s, str(ev["work"]))
     elif kind == "progress":
         s.last_progress = now
         if s.state == RUNNING:
@@ -680,10 +767,13 @@ def step(st: State, ev: dict[str, Any], p: Policy | None = None) -> tuple[State,
         s0 = st.sessions.get(sid)
         if s0 is not None and ev["eid"] in st._seen.get(sid, ()):
             return st, c.out  # C4: a duplicate eid is a no-op
-    t = float(ev["t"])
+    t, floor = float(ev["t"]), st.now
     if st.now is None or t > st.now:
         st.now = t
-    _fire_due(c)
+    if st.hold is not None and st.now >= st.hold[1]:  # the log reached the edit: held timers fire at it (C46b)
+        floor = st.hold[1] if floor is None else max(floor, st.hold[1])
+        st.hold = None
+    _fire_due(c, floor, None if kind == "tick" else sid)
     if kind == "tick":
         return st, c.out
     s = st.sessions.get(sid)
