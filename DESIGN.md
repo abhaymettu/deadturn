@@ -26,7 +26,7 @@ One sentence of scope: **deadturn decides; adapters observe and act.** It never 
 ```
  adapters (I/O)                 core (pure)                        executor (I/O)
  ------------------             ---------------------------        ------------------
- jsonl / claude hook  --+                                    +-->  deliver: claim id (O_EXCL),
+ jsonl / claude hook  --+                                    +-->  deliver: claim id (link),
  codex notify           |  events.jsonl  fold(step)  actions |      run --exec CMD with the action
  proc (Linux, macOS)    +-->  (append, -----------------> ---+      on stdin, append action_result
  t3 (plugin package)    |     flock)      State x Event              to events.jsonl
@@ -283,7 +283,7 @@ Lives outside the core distribution, registered through the `deadturn.adapters` 
 
 State directory (default `$XDG_STATE_HOME/deadturn`): `events.jsonl`, `state.json` (fold cache plus byte offset), `outbox.jsonl`, `claims/<action id>`, `cursors/<adapter>`, `scan.lock`. Writes are temp file plus `os.replace`. A `state.json` that is missing, unparsable, folded past the log's end or over a log prefix whose sha256 differs is rebuilt by folding `events.jsonl` from the start. `policy-edit.json` records the last policy edit (policy hash and hold window, C46b), so a cache lost after an edit rebuilds the state that edit made. A state directory that cannot be created or written: exit 75, nothing runs.
 
-Delivery: for each action in the outbox, create `claims/<id>` with `O_CREAT|O_EXCL`; only the creator runs `exec.command` with the action JSON on stdin (timeout 30 s), then appends `action_result`. A crash between claim and result leaves a claim with no result: that action is never re-run, and `recover_s` turns the silence into `no_restart`. At-most-once delivery is the deliberate side: a duplicated retry costs a turn and can race a live agent; a missing one is caught by the deadline.
+Delivery: for each action in the outbox, create `claims/<id>` as a hard link of a temp file already holding the decision (`not run` or empty), which fails if the claim exists; only the creator runs `exec.command` with the action JSON on stdin (timeout 30 s), then appends `action_result`. A crash between claim and result leaves a claim with no result: that action is never re-run, and `recover_s` turns the silence into `no_restart`. At-most-once delivery is the deliberate side: a duplicated retry costs a turn and can race a live agent; a missing one is caught by the deadline.
 
 Canonical JSON: `sort_keys=True`, `separators=(",", ":")`, floats via `repr` rounded to milliseconds, UTF-8, one `\n` per line.
 
@@ -388,9 +388,9 @@ Stalls and liveness
 
 Adapters and I/O
 
-- **C46** Eight parallel `deliver()` workers, bypassing `scan.lock`, over one outbox run each action's command exactly once (`O_EXCL` claim).
+- **C46** Eight parallel `deliver()` workers, bypassing `scan.lock`, over one outbox run each action's command exactly once (an exclusive claim, created with its decision in it).
 - **C46a** A second `scan` started while one holds `scan.lock` exits 0 without polling or delivering.
-- **C46b** An outbox action emitted more than `[exec] max_age_s` (600) before delivery is claimed and recorded as a failed `action_result`, never run; after a policy edit the whole log is refolded under the new policy, with every timer that falls due in the hour before the edit held and fired at the edit (one due earlier fires at its due, as history); an action the refold makes goes to the outbox (and stdout) only when it is not there already and was decided within that hour, so neither a newly set `[exec]` nor a policy edit sends old decisions, and a decision the edited policy makes due now (a `hung` past a lowered `silent_s`, a `continue` past a lowered `idle_s`, however far past) is sent at the edit, with its recovery deadline counted from the edit. `scan` prints and delivers in the same pass what the action results decide (`retry_undelivered`). A `notify` `no_restart` names the recovery action it is about (`action`); when that action was recorded without running (stale or superseded), the notify is recorded failed and never sent. A `retry`, `continue` or `resend` whose session has moved on before delivery (its id no longer in that session's recovery) is recorded as failed and never run.
+- **C46b** An outbox action emitted more than `[exec] max_age_s` (600) before delivery is claimed and recorded as a failed `action_result`, never run; after a policy edit the whole log is refolded under the new policy, with every timer that falls due in the hour before the edit held and fired at the edit; one due earlier fires at its due, as history, only at a later event of its own session (a tick or another session's event never decides it, so the scan cadence changes nothing), and otherwise at the edit; an action the refold makes goes to the outbox (and stdout) only when it is not there already and was decided within that hour, and a notify about an action the refold dropped as history is dropped with it, so neither a newly set `[exec]` nor a policy edit sends old decisions, and a decision the edited policy makes due now (a `hung` past a lowered `silent_s`, a `continue` past a lowered `idle_s`, however far past) is sent at the edit, with its recovery deadline counted from the edit. `scan` prints and delivers in the same pass what the action results decide (`retry_undelivered`). A `notify` `no_restart` names the recovery action it is about (`action`); when that action was recorded without running (stale or superseded), the notify is recorded failed and never sent, also under parallel workers. A `retry`, `continue` or `resend` whose session has moved on before delivery (its id no longer in that session's recovery) is recorded as failed and never run.
 - **C46c** New actions reach the outbox before the fold cache is saved, and an outbox whose last line is torn is closed off before the next append; a complete outbox gets no blank line.
 - **C47** A `state.json` that is truncated, invalid JSON or stale against the log (including a cache from another log of the same length, whatever bytes differ: the check hashes the whole folded prefix) is rebuilt by folding the log and yields the same state as a clean fold.
 - **C48** A torn final line in `events.jsonl` is skipped and counted, and the fold of the rest is unchanged.
@@ -448,7 +448,7 @@ Golden vectors in `tests/vectors/*.jsonl` (events in, actions expected), shared 
 | M21 | runaway notify not deduped by work id | C42 |
 | M22 | processes counted as liveness | C44 |
 | M23 | `now` follows a backwards `t` | C5 |
-| M24 | claim with `O_CREAT` but not `O_EXCL` | C46 |
+| M24 | a claim overwrites an existing claim | C46 |
 | M25 | duplicate `eid` processed | C4 |
 | M26 | a newer death in `BACKOFF` resets `due` to its own time | C25 |
 | M27 | `resend` allowed in `ESCALATED` | C32 |

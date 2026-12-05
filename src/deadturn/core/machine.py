@@ -573,7 +573,11 @@ def _fire(c: _Ctx, s: Session, kind: str, key: str) -> None:
                      f"{int(c.p.refused_ttl_s)} s")
 
 
-def _fire_due(c: _Ctx, floor: float | None) -> None:
+def _fire_due(c: _Ctx, floor: float | None, sid_now: str | None = None) -> None:
+    """Fire every timer due by now, earliest first. During a policy-edit refold (`st.hold`), a timer due before
+    the hold fires only at an event of its own session, which shows the session went on past it (history); with
+    none it waits for the edit and fires there. A tick or another session's event never decides it, so the
+    action set does not depend on the scan cadence (C6a, C46b)."""
     st = c.st
     end = c.now
     while st._min_due is not None and st._min_due <= end:
@@ -586,7 +590,7 @@ def _fire_due(c: _Ctx, floor: float | None) -> None:
                     due = s.timers[kind][key]
                     if low is None or due < low:
                         low = due
-                    if due <= end and (st.hold is None or due < st.hold[0]):
+                    if due <= end and (st.hold is None or (due < st.hold[0] and sid == sid_now)):
                         cand = (due, sid, _TIMER_RANK[kind], key)
                         if best is None or cand < best:
                             best = cand
@@ -769,7 +773,7 @@ def step(st: State, ev: dict[str, Any], p: Policy | None = None) -> tuple[State,
     if st.hold is not None and st.now >= st.hold[1]:  # the log reached the edit: held timers fire at it (C46b)
         floor = st.hold[1] if floor is None else max(floor, st.hold[1])
         st.hold = None
-    _fire_due(c, floor)
+    _fire_due(c, floor, None if kind == "tick" else sid)
     if kind == "tick":
         return st, c.out
     s = st.sessions.get(sid)

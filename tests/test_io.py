@@ -131,7 +131,8 @@ def test_C49_invalid_config_exits_2_unwritable_state_exits_75(tmp_path, capsys):
                  "[[\"(\", \"done\"]]\n", "[[session]]\nid = \"a\"\n",
                  "[policy]\nretryable = [[\"x\", \"(\"]]\n", "[exec]\nmax_age_s = -1\n",
                  "[policy]\nidle_s = nan\n", "[policy]\nsilent_s = inf\n", "[exec]\nmax_age_s = nan\n",
-                 "[policy]\nfast_steps = [inf]\n", "[policy]\nslow_steps = [60, nan]\n"):
+                 "[policy]\nfast_steps = [inf]\n", "[policy]\nslow_steps = [60, nan]\n",
+                 "[exec]\nmax_age_s = inf\n", "[exec]\nmax_age_s = 1" + "0" * 400 + "\n"):
         cfg.write_text(text)
         assert main(["--config", str(cfg), "--state-dir", str(tmp_path / "s"), "scan"]) == 2
         assert not os.path.exists(tmp_path / "s" / "events.jsonl")
@@ -637,6 +638,64 @@ def test_C46b_a_policy_edit_sends_what_is_due_now_however_long_past_the_threshol
     cfg.policy = Policy.from_dict({"silent_s": 900})
     _scans(cfg, sd, now, now + 300)
     assert _sent(got) == [("notify", "hung")]
+
+
+def test_C46b_a_policy_edit_sends_the_same_whatever_the_tick_cadence_before_it(tmp_path):
+    # SUSPECT 9,000 s under idle_s 10,000, lowered to 1,000: the continue is due 8,000 s before the edit. Sparse
+    # scans or a scan every 1,000 s, the continue goes out at the edit and nothing else does
+    from deadturn.core import Policy
+    now = time.time()
+    for dense in (False, True):
+        sd, got = StateDir(str(tmp_path / f"d{dense}")), tmp_path / f"d{dense}.got"
+        cfg = Config(exec_command=["sh", "-c", f"cat >> {got}"],
+                     policy=Policy.from_dict({"idle_s": 10000, "recover_s": 5000}))
+        log.append(sd.events, [started(now - 10000, "r1"), ended(now - 9000, "r1", "none")])
+        for t in [now - 8900] + ([now - 8000 + 1000 * i for i in range(8)] if dense else []):
+            scan_once(cfg, sd, _Null(), clock=lambda t=t: t)
+        cfg.policy = Policy.from_dict({"idle_s": 1000, "recover_s": 5000})
+        scan_once(cfg, sd, _Null(), clock=lambda: now)
+        assert _sent(got) == [("continue", "continue")], dense
+        assert [abs(a["t"] - now) < 0.002 for a in map(json.loads, open(got))] == [True]
+
+
+def test_C46b_a_policy_edit_never_sends_a_notify_about_an_action_it_dropped_as_history(tmp_path):
+    # the continue the edited policy decides 8,000 s back is history (the session logged a result after it);
+    # its recovery deadline falls inside the hold, but the no_restart about that never-sent continue is not sent
+    from deadturn.core import Policy
+    now = time.time()
+    sd, got = _sd(tmp_path), tmp_path / "got"
+    cfg = Config(exec_command=["sh", "-c", f"cat >> {got}"],
+                 policy=Policy.from_dict({"idle_s": 10000, "recover_s": 5000}))
+    log.append(sd.events, [started(now - 10000, "r1"), ended(now - 9000, "r1", "none"),
+                           ev("action_result", now - 7500, action="0123456789abcdef", ok=True)])
+    scan_once(cfg, sd, _Null(), clock=lambda: now - 7400)
+    cfg.policy = Policy.from_dict({"idle_s": 1000, "recover_s": 5000})
+    scan_once(cfg, sd, _Null(), clock=lambda: now)
+    queued = list(map(json.loads, open(sd.outbox))) if os.path.exists(sd.outbox) else []
+    assert all(a["action"] in {b["id"] for b in queued} for a in queued if "action" in a)
+    assert ("notify", "no_restart") not in _sent(got)
+
+
+def test_C46b_a_no_restart_never_races_past_its_recovery_claim(tmp_path):
+    # a second worker reaches the no_restart while the first has claimed the stale retry and not yet decided:
+    # the claim carries its decision the moment it exists, so the notify is never sent
+    from deadturn.core import Policy
+    sd, got = _sd(tmp_path), tmp_path / "got"
+    evs = [started(0, "r1"), failed(1, "r1", "out of memory")]
+    due = fold([dict(e) for e in evs], Policy())[0].sessions["s"].pending.due
+    log.append(sd.events, evs + [tick(due + 650.0)])
+    sd.fold_new(Policy(), now=due + 650.0)
+    cmd = ["sh", "-c", f"cat >> {got}"]
+    nested = []
+
+    def clock():
+        if not nested:
+            nested.append(1)
+            deliver(sd, cmd, clock=lambda: due + 650.0)  # the other worker, between this one's claim and decision
+        return due + 650.0
+    deliver(sd, cmd, clock=clock)
+    assert [a["kind"] for a in map(json.loads, open(sd.outbox))] == ["retry", "no_restart"]
+    assert _sent(got) == []
 
 
 def test_C46b_a_cache_lost_after_a_policy_edit_rebuilds_the_same_state(tmp_path):

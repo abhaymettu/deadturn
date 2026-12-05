@@ -10,6 +10,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from typing import Any
 
@@ -159,7 +160,8 @@ class StateDir:
         st, acts = fold(r, p, st)
         if start is not None and acts:
             have = self._outbox_ids()
-            acts = [a for a in acts if a["id"] not in have and a["t"] >= start]
+            past = {a["id"] for a in acts if a["t"] < start and a["id"] not in have}  # history: never sent
+            acts = [a for a in acts if a["id"] not in have and a["t"] >= start and a.get("action") not in past]
         if acts:  # outbox first: a crash before the cache save refolds and re-appends, and claims dedupe (C46c)
             with open(self.outbox, "a+b") as f:
                 f.seek(0, os.SEEK_END)
@@ -216,7 +218,7 @@ def run_exec(command: list[str], payload: str, timeout: float) -> tuple[bool, st
 def deliver(sd: StateDir, command: list[str] | None, templates: dict[str, str] | None = None,
             timeout: float = EXEC_TIMEOUT_S, clock: Any = time.time, max_age: float = MAX_AGE_S,
             st: State | None = None) -> int:
-    """Run the exec command once per outbox action: only the creator of claims/<id> (O_CREAT|O_EXCL) runs it.
+    """Run the exec command once per outbox action: only the creator of claims/<id> (a hard link that fails if it exists) runs it.
     An action emitted more than `max_age` s ago (a backlog from before [exec] was set, or history refolded under
     an edited policy) is claimed and recorded as failed without running (C46b). With `st`, the folded state, a
     retry, continue or resend runs only while its session still awaits it (its id in that session's recovery);
@@ -237,11 +239,8 @@ def deliver(sd: StateDir, command: list[str] | None, templates: dict[str, str] |
         except ValueError:
             continue
         claim = os.path.join(sd.claims, act["id"])
-        try:
-            fd = os.open(claim, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
-        except FileExistsError:
+        if os.path.exists(claim):
             continue
-        os.close(fd)
         age = float(clock()) - float(act.get("t", 0.0))
         sess = st.sessions.get(act["session"]) if st is not None else None
         about = act.get("action") if act["type"] == "notify" else None
@@ -253,10 +252,10 @@ def deliver(sd: StateDir, command: list[str] | None, templates: dict[str, str] |
             note = "superseded: the session moved on before delivery; not run"
         else:
             note = ""
+        if not _claim(claim, NOT_RUN if note else ""):
+            continue
         if note:
             ok = False
-            with open(claim, "w", encoding="utf-8") as f:
-                f.write(NOT_RUN)
         else:
             ok, note = run_exec(command, dumps(render(act, templates or {})) + "\n", timeout)
             ran += 1
@@ -266,6 +265,21 @@ def deliver(sd: StateDir, command: list[str] | None, templates: dict[str, str] |
 
 
 NOT_RUN = "not run"  # written into a claim whose action was recorded without running
+
+
+def _claim(path: str, note: str) -> bool:
+    """Create the claim with its decision already in it (a hard link of a written temp file fails if the claim
+    exists), so a worker that sees the claim of a recovery action also sees whether it ran (C46, C46b)."""
+    tmp = f"{path}.{os.getpid()}.{threading.get_ident()}.tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(note)
+    try:
+        os.link(tmp, path)
+        return True
+    except FileExistsError:
+        return False
+    finally:
+        os.unlink(tmp)
 
 
 def _claim_note(sd: StateDir, aid: str) -> str:

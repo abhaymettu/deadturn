@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Hand mutants M1 to M96 (DESIGN 13). Each breaks one claimed property; the claim tests named must fail on it.
+"""Hand mutants M1 to M100 (DESIGN 13). Each breaks one claimed property; the claim tests named must fail on it.
 
 usage: python3 tests/mutate.py [--workers N] [--only M7]
 The unmutated suite must pass first. Each mutant runs in its own copy of src/ and tests/, and is killed when its
@@ -91,8 +91,9 @@ MUTANTS = [
                                                "    return bool(s.procs) or any(w.get(\"wkind\") in LIVENESS_WKINDS")],
      k("C44")),
     ("M23", "now follows a backwards t", [(M, "if st.now is None or t > st.now:", "if True:")], k("C5")),
-    ("M24", "claim with O_CREAT but not O_EXCL", [(S, "os.O_CREAT | os.O_EXCL | os.O_WRONLY",
-                                                   "os.O_CREAT | os.O_WRONLY")], k("C46")),
+    ("M24", "a claim overwrites an existing claim", [(S, "        os.link(tmp, path)\n",
+                                                      "        os.replace(tmp, path)\n        open(tmp, \"w\").close()\n")],
+     k("C46")),
     ("M25", "duplicate eid processed", [(M, 'if s0 is not None and ev["eid"] in st._seen.get(sid, ()):',
                                          "if False:")], k("C4")),
     ("M26", "a newer death in BACKOFF resets due",
@@ -137,9 +138,9 @@ MUTANTS = [
     ("M39", "config require_marker default flipped", [(CF, "    require_marker: bool = False\n",
                                                        "    require_marker: bool = True\n")], k("C38")),
     ("M40", "timers fired after the event",
-     [(M, "    _fire_due(c, floor)\n    if kind == \"tick\":\n        return st, c.out\n",
+     [(M, "    _fire_due(c, floor, None if kind == \"tick\" else sid)\n    if kind == \"tick\":\n        return st, c.out\n",
        "    if kind == \"tick\":\n        _fire_due(c, floor)\n        return st, c.out\n"),
-      (M, "    _sync_orphans(c, s)\n    return st, c.out\n", "    _sync_orphans(c, s)\n    _fire_due(c, floor)\n    return st, c.out\n")],
+      (M, "    _sync_orphans(c, s)\n    return st, c.out\n", "    _sync_orphans(c, s)\n    _fire_due(c, floor, sid)\n    return st, c.out\n")],
      k("C6a")),
     ("M41", "stuck fires while work is awaited", [(M, "        if s.queued is None or s.work:\n            return\n        run = str",
                                                    "        if s.queued is None:\n            return\n        run = str")],
@@ -186,7 +187,7 @@ MUTANTS = [
            "                mine |= _ancestors(procs, agent.pid)\n", "            mine = set()\n")], k("C53")),
     ("M52", "policy regex not compiled at load", [(CF, '                    _regex(r[1], f"[policy] {k}")',
                                                    "                    pass")], k("C49")),
-    ("M53", "policy edit re-emits history", [(S, ' and a["t"] >= start]', "]")], k("C46b")),
+    ("M53", "policy edit re-emits history", [(S, ' and a["t"] >= start and a.get("action")', ' and a.get("action")')], k("C46b")),
     ("M54", "cache saved before the outbox",
      [(S, "        if acts:  # outbox first", "        self.save(st, r.offset, bad + r.bad, p)\n        if acts:  # outbox first"),
       (S, "        self.save(st, r.offset, bad + r.bad, p)\n        return st, acts",
@@ -242,7 +243,7 @@ MUTANTS = [
     ("M80", "the pidfile fallback ignores the start", [(PR, 'last.start == pa["start"]', "True")], k("C51")),
     ("M90", "held timers fire at their old due", [(M, "        floor = st.hold[1] if floor is None else max(floor, st.hold[1])\n", "")],
      k("C46b")),
-    ("M91", "a policy edit holds no timer", [(M, " and (st.hold is None or due < st.hold[0])", "")], k("C46b")),
+    ("M91", "a policy edit holds no timer", [(M, " and (st.hold is None or (due < st.hold[0] and sid == sid_now))", "")], k("C46b")),
     ("M92", "a lost cache forgets the policy edit", [(S, "            return State(hold=self._edit_hold(p)), 0, 0", "            return State(), 0, 0")],
      k("C46b")),
     ("M93", "scan prints only its first fold", [(CLI, "            out.write(dumps(a) + \"\\n\")\n            deliver(", "            deliver(")],
@@ -250,6 +251,13 @@ MUTANTS = [
     ("M94", "timer work never leaves W", [(M, "            _work_end(c, s, key)  # a scheduled", "            pass  # a scheduled")], k("C34")),
     ("M95", "signal names ignored", [(PO, 'SIGNAL_NAMES = {"KILL": 9, "TERM": 15}', "SIGNAL_NAMES = {}")], k("C14")),
     ("M96", "a policy integer past the float range passes", [(PO, '        return 0 <= float(x) < float("inf")', '        return 0 <= x < float("inf")')],
+     k("C49")),
+    ("M97", "a tick fires a timer due before the hold", [(M, " and sid == sid_now))", "))")], k("C46b")),
+    ("M98", "a policy edit sends a notify about an action it dropped as history",
+     [(S, ' and a.get("action") not in past]', "]")], k("C46b")),
+    ("M99", "a claim is visible before its decision", [(S, '_claim(claim, NOT_RUN if note else "")', '_claim(claim, "")')],
+     k("C46b")),
+    ("M100", "an infinite [exec] max_age_s passes", [(CF, ' and 0 < float(v) < float("inf")', " and 0 < float(v)")],
      k("C49")),
 ]
 

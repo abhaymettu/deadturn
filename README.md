@@ -7,7 +7,7 @@ It watches coding-agent sessions it does not own (Claude Code, Codex, any runner
 ```
 adapters (I/O)            core (pure)                          executor (I/O)
 claude / codex hooks --+                                  +--> your command, once per action
-jsonl files            |  events.jsonl --fold(step)--> actions   (O_EXCL claim), result appended
+jsonl files            |  events.jsonl --fold(step)--> actions   (exclusive claim), result appended
 proc (pids, cgroups) --+                                  |      back to events.jsonl
 t3 (plugin)          --+                                  +--> outbox.jsonl
 ```
@@ -96,9 +96,9 @@ Fail-closed where a retry burns a turn. Auth, quota, config and cancel are never
 
 Fail-open where silence costs more. An unknown crash gets one bounded retry, a broken adapter is logged while the rest keep running, and unreadable OOM evidence leaves the cause to the text rules. Unknown liveness never triggers an automatic `continue`; it goes to a human.
 
-Delivery is at most once. Each action runs your command once, guarded by an `O_CREAT|O_EXCL` claim. A lost `retry`, `continue` or `resend` is caught by the 10 min recovery deadline; a lost `notify` is not. An action that fell due more than 10 min before delivery is recorded as failed and never run, so a newly configured `[exec]` never sends old decisions. A policy edit refolds the log and sends at the edit only what the edited policy makes due within the hour before it. A retry, continue or resend whose session has moved on is never sent.
+Delivery is at most once. Each action runs your command once, guarded by a claim file created with its decision already in it. A lost `retry`, `continue` or `resend` is caught by the 10 min recovery deadline; a lost `notify` is not. An action that fell due more than 10 min before delivery is recorded as failed and never run, so a newly configured `[exec]` never sends old decisions. A policy edit refolds the log and sends at the edit what the edited policy makes due and the session has not gone on past, whatever the scan cadence. A retry, continue or resend whose session has moved on is never sent.
 
-Every claim is a test. The 73 claims in `DESIGN.md` map to tests in `docs/CLAIMS.md`; C54 and C55 belong to the T3 adapter and are tested in `deadturn-t3`. The suite kills all 96 hand mutants of the core, store, log, config, CLI and adapters (`make verify`).
+Every claim is a test. The 73 claims in `DESIGN.md` map to tests in `docs/CLAIMS.md`; C54 and C55 belong to the T3 adapter and are tested in `deadturn-t3`. The suite kills all 100 hand mutants of the core, store, log, config, CLI and adapters (`make verify`).
 
 ## Layout
 
