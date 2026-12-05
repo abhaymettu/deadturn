@@ -50,6 +50,18 @@ def test_C46_parallel_deliver_runs_each_action_once(tmp_path):
     assert len(results) == 40 and all(r["ok"] for r in results)
 
 
+def test_C46_a_claim_taken_between_the_check_and_the_claim_is_never_run(tmp_path, monkeypatch):
+    # another worker creates the claim after this one's exists check: the claim fails and nothing runs
+    from deadturn import store
+    sd = _sd(tmp_path)
+    _outbox(sd, 1)
+    open(os.path.join(sd.claims, f"{0:016x}"), "w").close()
+    monkeypatch.setattr(store.os.path, "exists", lambda p: False)
+    ran = tmp_path / "ran"
+    assert deliver(sd, ["sh", "-c", f"cat >> {ran}"]) == 0
+    assert not ran.exists() and open(os.path.join(sd.claims, f"{0:016x}")).read() == ""
+
+
 def test_C46a_second_scan_exits_while_the_lock_is_held(tmp_path):
     sd = _sd(tmp_path)
     fd = try_lock(sd.lock)
